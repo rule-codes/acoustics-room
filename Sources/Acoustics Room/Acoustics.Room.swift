@@ -1,5 +1,8 @@
 public import Acoustics
+internal import Complex
+internal import Dispatch
 internal import Fourier
+internal import Lock
 public import ISO_9613_1
 internal import Numeric
 internal import Point
@@ -221,19 +224,68 @@ extension Acoustics.Room {
         }
         var heard = [[Double]](repeating: [Double](repeating: 0, count: total), count: microphones.count)
         guard total > 0 else { return heard }
-        for (sound, responses) in zip(sounds, all) {
-            for (index, each) in responses.enumerated() {
-                let paths: [([Double], [Double])]
+        // WHY: one transform's plan for the whole call, each signal transformed once for every microphone, and one
+        // transform back for each microphone, the microphones and the signals side by side on the cores: a long
+        // programme is heard in a fraction of the time a transform of each pair, one after another, takes.
+        var power = 1
+        while power < total { power *= 2 }
+        let size = power
+        let length = total
+        let transform: Fourier.Transform<Double>
+        do {
+            transform = try Fourier.Transform<Double>(count: Cardinal(UInt(size)))
+        } catch {
+            preconditionFailure("A transform of \(size) samples")
+        }
+        @Sendable func spectrum(_ samples: [Double]) -> [Complex.Number<Double>] {
+            do {
+                return try transform.forward(real: samples + [Double](repeating: 0, count: size - samples.count))
+            } catch {
+                preconditionFailure("A transform of \(size) samples")
+            }
+        }
+        let signals = sounds.flatMap { sound in sound.signals.map { $0 } }
+        let spectra = Lock<[Int: [Complex.Number<Double>]]>([:])
+        DispatchQueue.concurrentPerform(iterations: signals.count) { index in
+            guard !signals[index].isEmpty else { return }
+            let made = spectrum(signals[index])
+            spectra.withLock { $0[index] = made }
+        }
+        let made = spectra.withLock { $0 }
+        let first = sounds.indices.map { place in sounds[..<place].reduce(0) { $0 + $1.signals.count } }
+        let done = Lock<[Int: [Double]]>([:])
+        DispatchQueue.concurrentPerform(iterations: microphones.count) { [all] index in
+            var sum: [Complex.Number<Double>] = []
+            for (place, sound) in sounds.enumerated() {
+                let each = all[place][index]
+                var paths: [(Int, [Double])] = []
                 if sound.signals.count == 1 {
                     var summed = [Double](repeating: 0, count: each.first?.count ?? 0)
                     for response in each { for place in response.indices { summed[place] += response[place] } }
-                    paths = [(sound.signals[0], summed)]
+                    paths = [(first[place], summed)]
                 } else {
-                    paths = Array(zip(sound.signals, each))
+                    paths = Swift.Array(zip(sound.signals.indices.map { first[place] + $0 }, each))
                 }
-                let convolved = Self.convolve(paths, count: total)
-                for place in convolved.indices { heard[index][place] += convolved[place] }
+                for (signal, response) in paths where !response.isEmpty {
+                    guard let heard = made[signal] else { continue }
+                    let answer = spectrum(response)
+                    if sum.isEmpty {
+                        sum = zip(heard, answer).map { $0 * $1 }
+                    } else {
+                        for bin in heard.indices { sum[bin] += heard[bin] * answer[bin] }
+                    }
+                }
             }
+            guard !sum.isEmpty else { return }
+            do {
+                let back = try transform.inverse(real: sum)
+                done.withLock { $0[index] = Swift.Array(back.prefix(length)) }
+            } catch {
+                preconditionFailure("A transform of \(size) samples")
+            }
+        }
+        for (index, back) in done.withLock({ $0 }) {
+            for place in back.indices { heard[index][place] += back[place] }
         }
         if let noise {
             let floor = Self.noise(noise, for: microphones, count: total, every: interval, speed: speed, using: &generator)

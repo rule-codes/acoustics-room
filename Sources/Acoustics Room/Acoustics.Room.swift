@@ -2,8 +2,8 @@ public import Acoustics
 internal import Complex
 internal import Dispatch
 internal import Fourier
-internal import Lock
 public import ISO_9613_1
+internal import Lock
 internal import Numeric
 internal import Point
 internal import Random

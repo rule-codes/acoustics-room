@@ -52,7 +52,7 @@ extension `Acoustics.Room Tests` {
             let frequency = Double(bin) * rate / Double(size)
             let octaves = frequency > 0 ? abs(log2(frequency / center)) : 1
             let weight = octaves < width ? pow(cos(Double.pi / 2 * octaves / width), 2) : 0
-            spectrum[bin] = Complex.Number(spectrum[bin].realValue * weight, spectrum[bin].imaginaryValue * weight)
+            spectrum[bin] = Complex.Number(spectrum[bin].real.value * weight, spectrum[bin].imaginary.value * weight)
         }
         return Array(try transform.inverse(real: spectrum).prefix(signal.count))
     }
@@ -92,10 +92,10 @@ extension `Acoustics.Room Tests` {
             let a = try transform.forward(real: (0..<size).map { first[start + $0] * window[$0] })
             let b = try transform.forward(real: (0..<size).map { second[start + $0] * window[$0] })
             for bin in cross.indices {
-                let ar = a[bin].realValue
-                let ai = a[bin].imaginaryValue
-                let br = b[bin].realValue
-                let bi = b[bin].imaginaryValue
+                let ar = a[bin].real.value
+                let ai = a[bin].imaginary.value
+                let br = b[bin].real.value
+                let bi = b[bin].imaginary.value
                 cross[bin] += ar * br + ai * bi
                 one[bin] += ar * ar + ai * ai
                 two[bin] += br * br + bi * bi
@@ -123,7 +123,7 @@ extension `Acoustics.Room Tests` {
         let center = Int((frequency * Double(size) / rate).rounded())
         while start + size <= signal.count {
             let a = try transform.forward(real: (0..<size).map { signal[start + $0] * window[$0] })
-            a[(center - 5)...(center + 5)].forEach { sum += $0.realValue * $0.realValue + $0.imaginaryValue * $0.imaginaryValue }
+            a[(center - 5)...(center + 5)].forEach { sum += $0.real.value * $0.real.value + $0.imaginary.value * $0.imaginary.value }
             count += 11
             start += size / 2
         }

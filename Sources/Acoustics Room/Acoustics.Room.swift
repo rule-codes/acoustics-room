@@ -94,7 +94,7 @@ extension Acoustics.Room {
     public func arrivals(from source: Source, to microphone: Microphone, within: Double) -> [Arrival] {
         let reach = speed * within
         let fading = Bands(Bands.frequencies.map { air.attenuation(at: $0) })
-        let most = [0, 1, 2].map { Int(reach / size[$0]) + 1 }
+        let most = [0, 1, 2].map { Int(reach / size[Ordinal(UInt($0))]) + 1 }
         var arrivals: [Arrival] = []
         (-most[0]...most[0]).forEach { x in
             (-most[1]...most[1]).forEach { y in
@@ -105,7 +105,7 @@ extension Acoustics.Room {
                     var reflections = 0
                     for axis in order.indices {
                         let count = order[axis]
-                        image[axis] = count % 2 == 0 ? Double(count) * size[axis] + source.position[axis] : Double(count + 1) * size[axis] - source.position[axis]
+                        image[axis] = count % 2 == 0 ? Double(count) * size[Ordinal(UInt(axis))] + source.position[Ordinal(UInt(axis))] : Double(count + 1) * size[Ordinal(UInt(axis))] - source.position[Ordinal(UInt(axis))]
                         let bounces = Int(count.magnitude)
                         reflections += bounces
                         let low = count < 0 ? (bounces + 1) / 2 : bounces / 2

@@ -91,10 +91,10 @@ extension `Acoustics.Room Tests`.Reverberation {
             // The tail's power under the filter: each band's share at each frequency, weighted by the filter's
             // power there, dying by that band's time.
             var weights = [Double](repeating: 0, count: frequencies.count)
-            (1..<24_000).forEach { line in
+            for line in (1..<24_000) {
                 let f = Double(line)
                 let octaves = abs(log2(f / frequency))
-                guard octaves < width else { return }
+                guard octaves < width else { continue }
                 let filter = pow(cos(Double.pi / 2 * octaves / width), 4)
                 for other in frequencies.indices {
                     var unit = [Double](repeating: 0, count: frequencies.count)

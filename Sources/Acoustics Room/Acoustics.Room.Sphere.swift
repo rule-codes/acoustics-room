@@ -16,7 +16,7 @@ extension Acoustics.Room.Sphere {
         let around = 2 * order
         for (height, weight) in legendre(order) {
             let flat = (1 - height * height).squareRoot()
-            (0..<around).forEach { step in
+            for step in (0..<around) {
                 let turn = 2 * Double.pi * (Double(step) + 0.5) / Double(around)
                 points.append((Vector(x: flat * Double.math.cos(turn), y: flat * Double.math.sin(turn), z: height), weight / 2 / Double(around)))
             }
@@ -32,7 +32,7 @@ extension Acoustics.Room.Sphere {
             for _ in 0..<100 {
                 var p0 = 1.0
                 var p1 = x
-                (2...order).forEach { n in
+                for n in (2...order) {
                     let p2 = ((2 * Double(n) - 1) * x * p1 - (Double(n) - 1) * p0) / Double(n)
                     p0 = p1
                     p1 = p2

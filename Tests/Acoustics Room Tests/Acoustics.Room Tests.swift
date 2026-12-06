@@ -123,7 +123,7 @@ extension `Acoustics.Room Tests` {
         let center = Int((frequency * Double(size) / rate).rounded())
         while start + size <= signal.count {
             let a = try transform.forward(real: (0..<size).map { signal[start + $0] * window[$0] })
-            a[(center - 5)...(center + 5)].forEach { sum += $0.real.value * $0.real.value + $0.imaginary.value * $0.imaginary.value }
+            for element in a[(center - 5)...(center + 5)] { sum += element.real.value * element.real.value + element.imaginary.value * element.imaginary.value }
             count += 11
             start += size / 2
         }
@@ -191,10 +191,10 @@ extension `Acoustics.Room Tests`.Reverberation {
             var sum = 0.0
             let heights = 200
             let turns = 200
-            (0..<heights).forEach { h in
+            for h in (0..<heights) {
                 let z = -1 + (Double(h) + 0.5) * 2 / Double(heights)
                 let flat = (1 - z * z).squareRoot()
-                (0..<turns).forEach { t in
+                for t in (0..<turns) {
                     let angle = (Double(t) + 0.5) * 2 * Double.pi / Double(turns)
                     let met = room.speed * time * (abs(flat * cos(angle)) / size[0] + abs(flat * sin(angle)) / size[1] + abs(z) / size[2])
                     sum += pow(1 - absorption, met)
@@ -260,9 +260,9 @@ extension `Acoustics.Room Tests`.Early {
             return Double(n + 1) * size[axis] - s[axis]
         }
         var lattice = 0
-        (-20...20).forEach { x in
-            (-20...20).forEach { y in
-                (-20...20).forEach { z in
+        for x in (-20...20) {
+            for y in (-20...20) {
+                for z in (-20...20) {
                     let image: [Double] = [coordinate(x, 0), coordinate(y, 1), coordinate(z, 2)]
                     let distance = sqrt(zip(image, m).reduce(0) { $0 + ($1.0 - $1.1) * ($1.0 - $1.1) })
                     if distance <= room.speed * 0.06 { lattice += 1 }
@@ -402,10 +402,10 @@ extension `Acoustics.Room Tests`.Microphones {
                 var two = 0.0
                 let heights = 400
                 let turns = 400
-                (0..<heights).forEach { h in
+                for h in (0..<heights) {
                     let z = -1 + (Double(h) + 0.5) * 2 / Double(heights)
                     let flat = (1 - z * z).squareRoot()
-                    (0..<turns).forEach { t in
+                    for t in (0..<turns) {
                         let angle = (Double(t) + 0.5) * 2 * Double.pi / Double(turns)
                         let u = Vector<3, Double>(x: flat * cos(angle), y: flat * sin(angle), z: z)
                         let a = pair[0].gain(from: u)

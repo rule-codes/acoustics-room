@@ -46,4 +46,4 @@ Use this package when computed sound should be heard the way a real pair of micr
   - Its spectral density is the band's mean square over the band's width, f/√2, drawn in decibels between bands.
   - Each microphone hears it from everywhere, as alike between microphones as a diffuse field makes it.
 - With several sources, the microphones hear exactly the sum of what each source would give alone, given the same draws in turn.
-- The output is as long as the longest signal plus the longest response, less one sample. Convolution is by swift-fourier's transform.
+- The output is as long as the longest signal plus the longest response, less one sample. Convolution is by fourier's transform.

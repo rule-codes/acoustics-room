@@ -6,14 +6,11 @@ public import ISO_9613_1
 internal import Lock
 internal import Numeric
 internal import Point
-internal import Random
+internal import Standard_Library_Extensions
 public import Vector
 
 extension Acoustics {
-    /// A box from the origin to `size`, in metres. `near` holds the absorption of the three surfaces through the
-    /// origin (x, y, z: two walls and the floor), `far` of the three opposite. `noise` is the sound the room holds
-    /// with no one playing, as octave-band levels in decibels re 20 µPa, or none.
-    public struct Room: Hashable, Sendable {
+    @frozen public struct Room: Hashable, Sendable {
         public var size: Vector<3, Double>
         public var near: [Bands]
         public var far: [Bands]
@@ -36,8 +33,6 @@ extension Acoustics.Room {
         self.init(size: size, near: [walls, walls, floor], far: [walls, walls, ceiling], air: air, noise: noise)
     }
 
-    /// The speed of sound: that of `Acoustics.Air.room` at the standard's reference temperature, times
-    /// √(temperature / reference) as for an ideal gas.
     public var speed: Double {
         Acoustics.Air.room.speed.underlying * (air.temperature / ISO.`9613`.`1`.Atmosphere.reference.temperature).squareRoot()
     }
@@ -46,7 +41,6 @@ extension Acoustics.Room {
 
     public var area: Double { 2 * (size[0] * size[1] + size[0] * size[2] + size[1] * size[2]) }
 
-    /// The mean absorption of the surfaces, weighted by their areas.
     public var absorbing: Bands {
         let faces = [size[1] * size[2], size[0] * size[2], size[0] * size[1]]
         return Bands(
@@ -58,13 +52,10 @@ extension Acoustics.Room {
         )
     }
 
-    /// The air's attenuation in each band, in nepers of power a metre: 4m in the reverberation formulas.
     var airborne: Bands {
         Bands(Bands.frequencies.map { air.attenuation(at: $0) * Bands.nepers })
     }
 
-    /// Sabine's reverberation time, the time each band takes to fall 60 dB:
-    /// 24 ln 10 × volume / (speed × (area × mean absorption + 4m × volume)).
     public var sabine: Bands {
         let mean = absorbing
         let airborne = airborne
@@ -75,8 +66,6 @@ extension Acoustics.Room {
         )
     }
 
-    /// Eyring's reverberation time: 24 ln 10 × volume / (speed × (−area × ln(1 − mean absorption) + 4m × volume)).
-    /// The late tail rings by it.
     public var eyring: Bands {
         let mean = absorbing
         let airborne = airborne
@@ -90,7 +79,6 @@ extension Acoustics.Room {
 }
 
 extension Acoustics.Room {
-    /// Every mirror image of the source within `within` seconds of the microphone, in no particular order.
     public func arrivals(from source: Source, to microphone: Microphone, within: Double) -> [Arrival] {
         let reach = speed * within
         let fading = Bands(Bands.frequencies.map { air.attenuation(at: $0) })
@@ -147,8 +135,6 @@ extension Acoustics.Room {
     static let fine = 2_048
     static let density = 2_000.0
 
-    /// What each microphone hears of each of the source's directions, sample by sample from the moment the sound
-    /// leaves: the mirror images up to the mixing time, then a tail.
     public func responses(
         from source: Source,
         to microphones: [Microphone],
@@ -209,7 +195,6 @@ extension Acoustics.Room {
         return responses
     }
 
-    /// What the microphones hear of every source, each through its own responses, and of the room's noise.
     public func heard(
         _ sounds: [Sounding],
         by microphones: [Microphone],
@@ -226,9 +211,6 @@ extension Acoustics.Room {
         }
         var heard = [[Double]](repeating: [Double](repeating: 0, count: total), count: microphones.count)
         guard total > 0 else { return heard }
-        // WHY: one transform's plan for the whole call, each signal transformed once for every microphone, and one
-        // transform back for each microphone, the microphones and the signals side by side on the cores: a long
-        // programme is heard in a fraction of the time a transform of each pair, one after another, takes.
         var power = 1
         while power < total { power *= 2 }
         let size = power
@@ -296,7 +278,6 @@ extension Acoustics.Room {
         return heard
     }
 
-    /// What the microphones hear of one source.
     public func heard(
         _ signals: [[Double]],
         from source: Source,
@@ -310,8 +291,6 @@ extension Acoustics.Room {
 }
 
 extension Acoustics.Room {
-    /// For each line of the fine grid, a lower-triangular L with L Lᵀ the microphones' coherence matrix, so that
-    /// microphone m hearing Σⱼ Lₘⱼ zⱼ of independent draws zⱼ hears as alike as the field makes it.
     static func factors(_ microphones: [Microphone], lines: Int, every interval: Double, speed: Double) -> [[[Double]]] {
         let count = microphones.count
         return (0...lines / 2).map { line in
@@ -341,9 +320,6 @@ extension Acoustics.Room {
         }
     }
 
-    /// Noise of the given octave-band levels (decibels re 20 µPa), heard by each microphone from everywhere and
-    /// as alike between them as a diffuse field makes it. Its spectral density is the band's mean square over
-    /// the band's width, f / √2, drawn in decibels straight between bands on the octave scale.
     static func noise(_ levels: Bands, for microphones: [Microphone], count: Int, every interval: Double, speed: Double, using generator: inout some RandomNumberGenerator) -> [[Double]] {
         let densities = Bands(
             Bands.frequencies.indices.map { band in
@@ -380,7 +356,6 @@ extension Acoustics.Room {
         return (-2 * Double.math.log(1 - first)).squareRoot() * Double.math.cos(2 * Double.pi * second)
     }
 
-    /// Σ signal ⊛ response over the pairs, its first `count` samples, by one transform of each.
     static func convolve(_ paths: [([Double], [Double])], count: Int) -> [Double] {
         let needed = paths.map { $0.0.count + $0.1.count - 1 }.max() ?? 0
         guard needed > 0, count > 0 else { return [Double](repeating: 0, count: count) }
@@ -435,11 +410,6 @@ extension Acoustics.Room {
 }
 
 extension Acoustics.Room {
-    /// A chamber for music: 11 × 8 × 5 m, wooden lining on the walls, a stage floor and a ceiling of wood on studs,
-    /// in air at 20 °C and 50 % humidity. Eyring's time is about 1.2 s at 500 Hz and 1.6 s at 1 kHz.
-    ///
-    /// Chosen to stand where swift-sound's `Sound.Room.chamber` (1.2 s) stood under the films' music, from the
-    /// published coefficients of `Material`; no measured hall is copied.
     public static var chamber: Self {
         Self(
             size: Vector(x: 11, y: 8, z: 5),
@@ -450,10 +420,6 @@ extension Acoustics.Room {
         )
     }
 
-    /// A parlour: 5 × 4 × 2.7 m, plastered walls and ceiling and a carpeted floor, in air at 20 °C and 50 %
-    /// humidity. Eyring's time is about 0.8 s at 500 Hz and 0.55 s at 1 kHz.
-    ///
-    /// Chosen to stand where swift-sound's 0.7 s room stood under the films' indoor foley.
     public static var parlour: Self {
         Self(
             size: Vector(x: 5, y: 4, z: 2.7),

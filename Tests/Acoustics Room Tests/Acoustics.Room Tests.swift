@@ -41,8 +41,6 @@ extension `Acoustics.Room Tests` {
         return room.heard(source.directivity.directions.map { _ in [1.0] }, from: source, by: microphones, every: interval, using: &generator)
     }
 
-    /// The octaves around a frequency, weighted by cos² of the distance in octaves and zero `width` octaves away,
-    /// by the transform; smooth, so that it smears nothing far in time.
     static func band(_ signal: [Double], around center: Double, width: Double = 1) throws(Fourier.Error) -> [Double] {
         var size = 1
         while size < signal.count { size *= 2 }
@@ -57,7 +55,6 @@ extension `Acoustics.Room Tests` {
         return Array(try transform.inverse(real: spectrum).prefix(signal.count))
     }
 
-    /// The time to fall 60 dB, from Schroeder's backward integral between −5 and −25 dB by least squares.
     static func decay(_ signal: [Double], from start: Int) -> Double {
         var remaining = [Double](repeating: 0, count: signal.count - start)
         var sum = 0.0
@@ -78,8 +75,6 @@ extension `Acoustics.Room Tests` {
         return -60 / slope
     }
 
-    /// The in-phase coherence of two signals at the given frequencies, by Welch's method: Hann windows of 2048
-    /// samples overlapping by half.
     static func coherence(_ first: [Double], _ second: [Double], at frequencies: [Double]) throws(Fourier.Error) -> [Double] {
         let size = 2_048
         let transform = try Fourier.Transform<Double>(count: Cardinal(UInt(size)))
@@ -183,8 +178,6 @@ extension `Acoustics.Room Tests`.Reverberation {
         for arrival in arrivals where Int(arrival.delay / width) < bins.count {
             bins[Int(arrival.delay / width)] += arrival.gains.values[3] * arrival.gains.values[3]
         }
-        // At time t an image lies c t away in direction u, having met c t |uₓ| / Lₓ + … surfaces: the mean over
-        // directions of what the walls and the air leave, at the rate 4π c / V the images arrive in power.
         let size = [9.0, 7, 4]
         let air = room.air.attenuation(at: 1_000)
         func expected(_ time: Double) -> Double {
@@ -252,7 +245,6 @@ extension `Acoustics.Room Tests`.Early {
             let distance = sqrt(zip(image, m).reduce(0) { $0 + ($1.0 - $1.1) * ($1.0 - $1.1) })
             #expect(arrivals.contains { abs($0.delay - distance / room.speed) < 1e-12 && $0.reflections == reflections })
         }
-        /// The coordinate along `axis` of the source's image `n` reflections over.
         func coordinate(_ n: Int, _ axis: Int) -> Double {
             if n % 2 == 0 {
                 return Double(n) * size[axis] + s[axis]

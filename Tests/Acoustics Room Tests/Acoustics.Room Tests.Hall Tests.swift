@@ -3,10 +3,6 @@ import Foundation
 import Testing
 
 extension `Acoustics.Room Tests` {
-    /// The hall the sound bench's `stroke` heard the kettledrum in, its size and absorptions fitted to the
-    /// reference strokes' decays: 40 × 25 × 16 m, air at 293.15 K and 50 % humidity. The drum sits on its kettle,
-    /// sending nothing lower than 0.2 up (the lowest of its tilts, 78°, leaves 0.21 up) and a shade of 0.35 below;
-    /// it is heard in 13 directions and by a pair of omnis.
     enum Hall {
         static let room = Acoustics.Room(
             size: Vector(x: 40, y: 25, z: 16),
@@ -16,7 +12,6 @@ extension `Acoustics.Room Tests` {
             air: ISO.`9613`.`1`.Atmosphere(temperature: 293.15, humidity: 50)
         )
 
-        /// Straight up, then tilted 25°, 50° and 78° from it at 0°, 90°, 180° and 270° around.
         static let directions: [Vector<3, Double>] =
             [Vector(x: 0, y: 0, z: 1)]
             + [25.0, 50, 78].flatMap { tilt in
@@ -37,13 +32,6 @@ extension `Acoustics.Room Tests` {
 }
 
 extension `Acoustics.Room Tests`.Reverberation {
-    /// Each band of the tail rings by its own Eyring time with the air. Between band centres the room draws its
-    /// bands straight on the octave scale, so a filter around a centre also hears a little of the neighbouring bands
-    /// at their own times, and the slower one outlasts the rest. The expected time is therefore the one Schroeder's
-    /// integral gives for that mixture: each band's share under the filter's power, dying by that band's Eyring
-    /// time. It departs from the band's own Eyring time by under 1 % up to 1 kHz, where neighbours ring alike, 3 % at
-    /// 2 kHz, 16 % at 4 kHz and 25 % at 8 kHz, where the air makes them differ. The 5 % allowed is for the tail's random
-    /// draws, as in the 1 kHz test above.
     @Test func `The bench's hall rings in every band by Eyring's formula with the air`() throws {
         typealias Tests = `Acoustics.Room Tests`
         let hall = Tests.Hall.self
@@ -88,8 +76,6 @@ extension `Acoustics.Room Tests`.Reverberation {
 
         for (band, frequency) in frequencies.enumerated() {
             let measured = Tests.decay(energies[band].map { $0.squareRoot() }, from: start)
-            // The tail's power under the filter: each band's share at each frequency, weighted by the filter's
-            // power there, dying by that band's time.
             var weights = [Double](repeating: 0, count: frequencies.count)
             for line in (1..<24_000) {
                 let f = Double(line)

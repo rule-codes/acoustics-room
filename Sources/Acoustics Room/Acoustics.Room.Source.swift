@@ -4,8 +4,6 @@ public import Point
 public import Vector
 
 extension Acoustics.Room {
-    /// A place and a directivity. A source may have a `floor`, the lowest it sends sound, as the upward part of a
-    /// unit direction: what would leave lower leaves at that height, times `shade`. A drum on its kettle is one.
     public struct Source: Hashable, Sendable {
         public var position: Point<3, Double>
         public var directivity: Directivity
@@ -22,7 +20,6 @@ extension Acoustics.Room {
 }
 
 extension Acoustics.Room.Source {
-    /// The direction a sound leaving along `way` is the sound of, and the shade it is under.
     public func nearest(to way: Vector<3, Double>) -> (direction: Int, gain: Double) {
         var seen = way
         var gain = 1.0
@@ -44,8 +41,6 @@ extension Acoustics.Room.Source {
         return (best, gain)
     }
 
-    /// The share of all directions each direction sends into, in power and with the shade: the mean over the
-    /// sphere of the squared shade where it is the nearest. Without a floor they sum to one.
     public var shares: [Double] {
         var shares = [Double](repeating: 0, count: directivity.directions.count)
         for (way, weight) in Acoustics.Room.Sphere.points(Acoustics.Room.Sphere.order) {

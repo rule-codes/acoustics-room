@@ -3,8 +3,6 @@ internal import Numeric
 internal import Vector
 
 extension Acoustics.Room {
-    /// A rule for the mean over the sphere: Gauss–Legendre in the upward part of the direction and an even
-    /// spread around it. Its weights sum to one.
     enum Sphere {}
 }
 

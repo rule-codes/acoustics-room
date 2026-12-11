@@ -2,7 +2,6 @@ internal import Acoustics
 internal import Numeric
 
 extension Acoustics.Room.Microphone {
-    /// j₀(x), j₁(x) / x and j₂(x), by their series below x = 0.5 and in closed form above.
     struct Bessel {
         let zero: Double
         let oneOverX: Double

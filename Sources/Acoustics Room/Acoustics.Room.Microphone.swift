@@ -4,9 +4,6 @@ public import Point
 public import Vector
 
 extension Acoustics.Room {
-    /// A microphone of first order: a place, the unit axis it faces, and how `round` it is. It hears a sound
-    /// arriving from a unit direction u at round + (1 − round) × (axis · u), where u points from the microphone
-    /// toward where the sound comes from.
     public struct Microphone: Hashable, Sendable {
         public var position: Point<3, Double>
         public var axis: Vector<3, Double>
@@ -25,14 +22,10 @@ extension Acoustics.Room.Microphone {
         round + (1 - round) * axis.dot(way)
     }
 
-    /// What it hears of sound from everywhere, in amplitude: the root mean square of its gain over the sphere,
-    /// √(round² + (1 − round)² / 3).
     public var everywhere: Double {
         (round * round + (1 - round) * (1 - round) / 3).squareRoot()
     }
 
-    /// Two microphones of a pair: `spacing` metres apart along the line through `center` square to `forward` and
-    /// `up`, each turned half of `angle` (radians) away from `forward`, the first to the left.
     public static func pair(
         at center: Point<3, Double>,
         facing forward: Vector<3, Double>,
@@ -60,12 +53,6 @@ extension Acoustics.Room.Microphone {
         return [side(-1), side(1)]
     }
 
-    /// How alike two microphones hear a diffuse field at `frequency`: the in-phase part of the normalised
-    /// cross-spectrum, ∫ g₁ g₂ cos(k d · u) dΩ / √(∫ g₁² dΩ ∫ g₂² dΩ), k = 2π frequency / speed. For first-order
-    /// patterns it is exact in spherical Bessel functions of x = k |d|:
-    /// A₁A₂ j₀(x) + B₁B₂ [(a₁ · a₂) j₁(x) / x − (a₁ · n)(a₂ · n) j₂(x)], n the unit line between them. Two omnis
-    /// give sin(x) / x (Cook et al., J. Acoust. Soc. Am. 27, 1072, 1955). The out-of-phase part,
-    /// (A₁B₂ a₂ · n + A₂B₁ a₁ · n) j₁(x), vanishes for a pair mirrored about the plane between them, and is left out.
     public static func coherence(_ first: Self, _ second: Self, at frequency: Double, speed: Double) -> Double {
         let power = first.everywhere * second.everywhere
         guard power > 0 else { return 0 }

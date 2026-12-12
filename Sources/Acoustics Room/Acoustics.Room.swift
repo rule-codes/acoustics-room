@@ -42,37 +42,35 @@ extension Acoustics.Room {
     public var area: Double { 2 * (size[0] * size[1] + size[0] * size[2] + size[1] * size[2]) }
 
     public var absorbing: Bands {
-        let faces = [size[1] * size[2], size[0] * size[2], size[0] * size[1]]
-        return Bands(
-            Bands.frequencies.indices.map { band in
-                var sum = 0.0
-                for axis in faces.indices { sum += faces[axis] * (near[axis].values[band] + far[axis].values[band]) }
-                return sum / area
-            }
-        )
+        Bands(Bands.frequencies.indices.map(absorbing(in:)))
     }
 
-    var airborne: Bands {
-        Bands(Bands.frequencies.map { air.attenuation(at: $0) * Bands.nepers })
+    func absorbing(in band: Int) -> Double {
+        var sum = 0.0
+        for axis in 0..<3 {
+            let face = size[Ordinal(UInt((axis + 1) % 3))] * size[Ordinal(UInt((axis + 2) % 3))]
+            sum += face * (near[axis].values[band] + far[axis].values[band])
+        }
+        return sum / area
+    }
+
+    func airborne(in band: Int) -> Double {
+        air.attenuation(at: Bands.frequencies[band]) * Bands.nepers
     }
 
     public var sabine: Bands {
-        let mean = absorbing
-        let airborne = airborne
-        return Bands(
+        Bands(
             Bands.frequencies.indices.map { band in
-                24 * Bands.tenfold * volume / (speed * (area * mean.values[band] + 4 * airborne.values[band] * volume))
+                24 * Bands.tenfold * volume / (speed * (area * absorbing(in: band) + 4 * airborne(in: band) * volume))
             }
         )
     }
 
     public var eyring: Bands {
-        let mean = absorbing
-        let airborne = airborne
-        return Bands(
+        Bands(
             Bands.frequencies.indices.map { band in
-                let loss = Swift.min(Swift.max(mean.values[band], 1e-6), 1 - 1e-9)
-                return 24 * Bands.tenfold * volume / (speed * (-area * Bands.logarithm(1 - loss) + 4 * airborne.values[band] * volume))
+                let loss = Swift.min(Swift.max(absorbing(in: band), 1e-6), 1 - 1e-9)
+                return 24 * Bands.tenfold * volume / (speed * (-area * Bands.logarithm(1 - loss) + 4 * airborne(in: band) * volume))
             }
         )
     }

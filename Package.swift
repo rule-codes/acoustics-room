@@ -7,8 +7,8 @@ let package = Package(
     products: [.library(name: "Acoustics Room", targets: ["Acoustics Room"])],
     dependencies: [
         .package(url: "https://github.com/rule-codes/acoustics", branch: "main"),
+        .package(url: "https://github.com/rule-codes/complex", branch: "main"),
         .package(url: "https://github.com/rule-codes/fourier", branch: "main"),
-        .package(url: "https://github.com/rule-codes/lock", branch: "main"),
         .package(url: "https://github.com/rule-codes/iso-9613-1", branch: "main"),
         .package(url: "https://github.com/rule-codes/numeric", branch: "main"),
         .package(url: "https://github.com/rule-codes/point", branch: "main"),
@@ -20,8 +20,8 @@ let package = Package(
             name: "Acoustics Room",
             dependencies: [
                 .product(name: "Acoustics", package: "acoustics"),
+                .product(name: "Complex", package: "complex"),
                 .product(name: "Fourier", package: "fourier"),
-                .product(name: "Lock", package: "lock"),
                 .product(name: "ISO 9613-1", package: "iso-9613-1"),
                 .product(name: "Numeric", package: "numeric"),
                 .product(name: "Point", package: "point"),

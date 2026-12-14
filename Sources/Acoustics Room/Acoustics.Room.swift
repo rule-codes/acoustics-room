@@ -3,10 +3,10 @@ internal import Complex
 internal import Dispatch
 internal import Fourier
 public import ISO_9613_1
-internal import Lock
 internal import Numeric
 internal import Point
 internal import Standard_Library_Extensions
+internal import Synchronization
 public import Vector
 
 extension Acoustics {
@@ -227,7 +227,9 @@ extension Acoustics.Room {
             }
         }
         let signals = sounds.flatMap { sound in sound.signals.map { $0 } }
-        let spectra = Lock<[Int: [Complex.Number<Double>]]>([:])
+        // swift-linter:disable:next lock without reason
+        // REASON: DispatchQueue.concurrentPerform workers each write one spectrum from their own thread; no await inside.
+        let spectra = Mutex<[Int: [Complex.Number<Double>]]>([:])
         DispatchQueue.concurrentPerform(iterations: signals.count) { index in
             guard !signals[index].isEmpty else { return }
             let made = spectrum(signals[index])
@@ -235,7 +237,9 @@ extension Acoustics.Room {
         }
         let made = spectra.withLock { $0 }
         let first = sounds.indices.map { place in sounds[..<place].reduce(0) { $0 + $1.signals.count } }
-        let done = Lock<[Int: [Double]]>([:])
+        // swift-linter:disable:next lock without reason
+        // REASON: DispatchQueue.concurrentPerform workers each write one microphone's response from their own thread; no await inside.
+        let done = Mutex<[Int: [Double]]>([:])
         DispatchQueue.concurrentPerform(iterations: microphones.count) { [all] index in
             var sum: [Complex.Number<Double>] = []
             for (place, sound) in sounds.enumerated() {

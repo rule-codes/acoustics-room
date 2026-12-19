@@ -227,8 +227,7 @@ extension Acoustics.Room {
             }
         }
         let signals = sounds.flatMap { sound in sound.signals.map { $0 } }
-        // swift-linter:disable:next lock without reason
-        // REASON: DispatchQueue.concurrentPerform workers each write one spectrum from their own thread; no await inside.
+        // SAFETY: DispatchQueue.concurrentPerform workers each write one spectrum from their own thread; no await inside.
         let spectra = Mutex<[Int: [Complex.Number<Double>]]>([:])
         DispatchQueue.concurrentPerform(iterations: signals.count) { index in
             guard !signals[index].isEmpty else { return }
@@ -237,8 +236,7 @@ extension Acoustics.Room {
         }
         let made = spectra.withLock { $0 }
         let first = sounds.indices.map { place in sounds[..<place].reduce(0) { $0 + $1.signals.count } }
-        // swift-linter:disable:next lock without reason
-        // REASON: DispatchQueue.concurrentPerform workers each write one microphone's response from their own thread; no await inside.
+        // SAFETY: DispatchQueue.concurrentPerform workers each write one microphone's response from their own thread; no await inside.
         let done = Mutex<[Int: [Double]]>([:])
         DispatchQueue.concurrentPerform(iterations: microphones.count) { [all] index in
             var sum: [Complex.Number<Double>] = []
@@ -415,8 +413,8 @@ extension Acoustics.Room {
     public static var chamber: Self {
         Self(
             size: Vector(x: 11, y: 8, z: 5),
-            walls: Material.woodenLining,
-            floor: Material.stageFloor,
+            walls: Material.Wooden.lining,
+            floor: Material.Floor.stage,
             ceiling: Material.woodOnStuds,
             air: ISO.`9613`.`1`.Atmosphere(temperature: 293.15, humidity: 50)
         )

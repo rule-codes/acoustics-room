@@ -145,7 +145,7 @@ extension `Acoustics.Room Tests`.Bands {
             size: Vector(x: 20, y: 15, z: 10),
             walls: Acoustics.Room.Material.limestone,
             floor: Acoustics.Room.Material.audience,
-            ceiling: Acoustics.Room.Material.woodenLining,
+            ceiling: Acoustics.Room.Material.Wooden.lining,
             air: `Acoustics.Room Tests`.air
         )
         let expected = (2 * (15 * 10 + 20 * 10) * 0.04 + 300 * 0.96 + 300 * 0.15) / room.area

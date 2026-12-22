@@ -14,10 +14,10 @@ extension Acoustics {
         public var size: Vector<3, Double>
         public var near: [Bands]
         public var far: [Bands]
-        public var air: ISO.`9613`.`1`.Atmosphere
+        public var air: ISO.`9613-1`.Atmosphere
         public var noise: Bands?
 
-        public init(size: Vector<3, Double>, near: [Bands], far: [Bands], air: ISO.`9613`.`1`.Atmosphere, noise: Bands? = nil) {
+        public init(size: Vector<3, Double>, near: [Bands], far: [Bands], air: ISO.`9613-1`.Atmosphere, noise: Bands? = nil) {
             precondition(near.count == 3 && far.count == 3, "Three surfaces through the origin and three opposite")
             self.size = size
             self.near = near
@@ -29,12 +29,12 @@ extension Acoustics {
 }
 
 extension Acoustics.Room {
-    public init(size: Vector<3, Double>, walls: Bands, floor: Bands, ceiling: Bands, air: ISO.`9613`.`1`.Atmosphere, noise: Bands? = nil) {
+    public init(size: Vector<3, Double>, walls: Bands, floor: Bands, ceiling: Bands, air: ISO.`9613-1`.Atmosphere, noise: Bands? = nil) {
         self.init(size: size, near: [walls, walls, floor], far: [walls, walls, ceiling], air: air, noise: noise)
     }
 
     public var speed: Double {
-        Acoustics.Air.room.speed.underlying * (air.temperature / ISO.`9613`.`1`.Atmosphere.reference.temperature).squareRoot()
+        Acoustics.Air.room.speed.underlying * (air.temperature / ISO.`9613-1`.Atmosphere.reference.temperature).squareRoot()
     }
 
     public var volume: Double { size[0] * size[1] * size[2] }
@@ -419,7 +419,7 @@ extension Acoustics.Room {
             walls: Material.Wooden.lining,
             floor: Material.Floor.stage,
             ceiling: Material.woodOnStuds,
-            air: ISO.`9613`.`1`.Atmosphere(temperature: 293.15, humidity: 50)
+            air: ISO.`9613-1`.Atmosphere(temperature: 293.15, humidity: 50)
         )
     }
 
@@ -429,7 +429,7 @@ extension Acoustics.Room {
             walls: Material.plasterboard,
             floor: Material.carpet,
             ceiling: Material.plasterboard,
-            air: ISO.`9613`.`1`.Atmosphere(temperature: 293.15, humidity: 50)
+            air: ISO.`9613-1`.Atmosphere(temperature: 293.15, humidity: 50)
         )
     }
 }

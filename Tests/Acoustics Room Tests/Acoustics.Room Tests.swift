@@ -29,7 +29,7 @@ extension `Acoustics.Room Tests` {
     typealias Room = Acoustics.Room
     static let rate = 48_000.0
     static let interval = 1 / rate
-    static let air = ISO.`9613`.`1`.Atmosphere(temperature: 293.15, humidity: 50)
+    static let air = ISO.`9613-1`.Atmosphere(temperature: 293.15, humidity: 50)
     static let up = Vector<3, Double>(x: 0, y: 0, z: 1)
 
     static func box(walls: Double, floor: Double, ceiling: Double, noise: Room.Bands? = nil) -> Room {

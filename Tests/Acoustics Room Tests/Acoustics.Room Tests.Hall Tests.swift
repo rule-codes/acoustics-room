@@ -9,7 +9,7 @@ extension `Acoustics.Room Tests` {
             walls: .init([0.24, 0.22, 0.21, 0.22, 0.28, 0.44, 0.58]),
             floor: .init([0.30, 0.36, 0.42, 0.46, 0.50, 0.52, 0.52]),
             ceiling: .init([0.26, 0.23, 0.21, 0.22, 0.28, 0.44, 0.58]),
-            air: ISO.`9613`.`1`.Atmosphere(temperature: 293.15, humidity: 50)
+            air: ISO.`9613-1`.Atmosphere(temperature: 293.15, humidity: 50)
         )
 
         static let directions: [Vector<3, Double>] =

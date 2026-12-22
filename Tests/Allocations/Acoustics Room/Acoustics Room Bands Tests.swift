@@ -18,5 +18,45 @@
             Self.record("Acoustics.Room.chamber", expected: 2) { Benchmark.consume(Acoustics.Room.chamber) }
             Self.record("Acoustics.Room.parlour", expected: 2) { Benchmark.consume(Acoustics.Room.parlour) }
         }
+
+        @Test
+        func `Values built from arrays the caller holds keep those arrays`() {
+            let values = [Double](repeating: 0.5, count: 7)
+            let bands = Acoustics.Room.Bands(values)
+            let surfaces = [bands, bands, bands]
+            let room = Acoustics.Room.parlour
+            let directions = room.size
+            let ways = [directions]
+            let gains = [bands]
+            Self.record("Acoustics.Room.Bands.init(_:)", expected: 0) { Benchmark.consume(Acoustics.Room.Bands(values)) }
+            Self.record("Acoustics.Room.Bands.value(at:)", expected: 0) { Benchmark.consume(bands.value(at: 1_000)) }
+            Self.record("Acoustics.Room.Directivity.init(directions:gains:)", expected: 0) {
+                Benchmark.consume(Acoustics.Room.Directivity(directions: ways, gains: gains))
+            }
+            Self.record("Acoustics.Room.init(size:near:far:air:noise:)", expected: 0) {
+                Benchmark.consume(Acoustics.Room(size: room.size, near: surfaces, far: surfaces, air: room.air))
+            }
+            Self.record("Acoustics.Room.init(size:walls:floor:ceiling:air:noise:)", expected: 2) {
+                Benchmark.consume(Acoustics.Room(size: room.size, walls: bands, floor: bands, ceiling: bands, air: room.air))
+            }
+        }
+
+        @Test
+        func `A source's directions share one set of even gains`() {
+            let ways = [Acoustics.Room.parlour.size, Acoustics.Room.chamber.size]
+            Self.record("Acoustics.Room.Directivity.init(toward:)", expected: 2) {
+                Benchmark.consume(Acoustics.Room.Directivity(toward: ways))
+            }
+        }
+
+        @Test
+        func `An arrival keeps its gains in one array, the list of arrivals in another`() {
+            let room = Acoustics.Room.parlour
+            let source = Acoustics.Room.Source(at: Point(x: 1, y: 1, z: 1))
+            let microphone = Acoustics.Room.Microphone(at: Point(x: 2, y: 2, z: 1.5))
+            Self.record("Acoustics.Room.arrivals(from:to:within:)", expected: 2) {
+                Benchmark.consume(room.arrivals(from: source, to: microphone, within: 0.005))
+            }
+        }
     }
 #endif

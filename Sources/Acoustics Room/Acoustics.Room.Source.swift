@@ -43,7 +43,7 @@ extension Acoustics.Room.Source {
 
     public var shares: [Double] {
         var shares = [Double](repeating: 0, count: directivity.directions.count)
-        for (way, weight) in Acoustics.Room.Sphere.points(Acoustics.Room.Sphere.order) {
+        Acoustics.Room.Sphere.points(Acoustics.Room.Sphere.order) { way, weight in
             let chosen = nearest(to: way)
             shares[chosen.direction] += weight * chosen.gain * chosen.gain
         }

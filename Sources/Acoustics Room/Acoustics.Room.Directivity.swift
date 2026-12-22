@@ -16,7 +16,8 @@ extension Acoustics.Room {
 
 extension Acoustics.Room.Directivity {
     public init(toward directions: [Vector<3, Double>]) {
-        self.init(directions: directions, gains: directions.map { _ in Acoustics.Room.Bands(repeating: 1) })
+        let even = Acoustics.Room.Bands(repeating: 1)
+        self.init(directions: directions, gains: directions.map { _ in even })
     }
 
     public static let omni = Self(toward: [Vector(x: 0, y: 0, z: 1)])

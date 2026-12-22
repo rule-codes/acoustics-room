@@ -79,32 +79,35 @@ extension Acoustics.Room {
 extension Acoustics.Room {
     public func arrivals(from source: Source, to microphone: Microphone, within: Double) -> [Arrival] {
         let reach = speed * within
-        let fading = Bands(Bands.frequencies.map { air.attenuation(at: $0) })
-        let most = [0, 1, 2].map { Int(reach / size[Ordinal(UInt($0))]) + 1 }
+        let fading = [7 of Double] { air.attenuation(at: Bands.frequencies[$0]) }
+        let most = [3 of Int] { Int(reach / size[Ordinal(UInt($0))]) + 1 }
         var arrivals: [Arrival] = []
         for x in (-most[0]...most[0]) {
             for y in (-most[1]...most[1]) {
                 for z in (-most[2]...most[2]) {
-                    let order = [x, y, z]
-                    var image = [0.0, 0.0, 0.0]
-                    var gains = [Double](repeating: 1, count: Bands.frequencies.count)
+                    let order: [3 of Int] = [x, y, z]
+                    var image: [3 of Double] = [0, 0, 0]
                     var reflections = 0
                     for axis in order.indices {
                         let count = order[axis]
                         image[axis] =
                             count % 2 == 0
                             ? Double(count) * size[Ordinal(UInt(axis))] + source.position[Ordinal(UInt(axis))] : Double(count + 1) * size[Ordinal(UInt(axis))] - source.position[Ordinal(UInt(axis))]
+                        reflections += Int(count.magnitude)
+                    }
+                    let across: [3 of Double] = [microphone.position[0] - image[0], microphone.position[1] - image[1], microphone.position[2] - image[2]]
+                    let exact = (across[0] * across[0] + across[1] * across[1] + across[2] * across[2]).squareRoot()
+                    guard exact <= reach else { continue }
+                    var gains = [Double](repeating: 1, count: Bands.frequencies.count)
+                    for axis in order.indices {
+                        let count = order[axis]
                         let bounces = Int(count.magnitude)
-                        reflections += bounces
                         let low = count < 0 ? (bounces + 1) / 2 : bounces / 2
                         let high = count > 0 ? (bounces + 1) / 2 : bounces / 2
                         for band in gains.indices {
                             gains[band] *= Double.math.pow(1 - near[axis].values[band], Double(low) / 2) * Double.math.pow(1 - far[axis].values[band], Double(high) / 2)
                         }
                     }
-                    let across = [microphone.position[0] - image[0], microphone.position[1] - image[1], microphone.position[2] - image[2]]
-                    let exact = (across[0] * across[0] + across[1] * across[1] + across[2] * across[2]).squareRoot()
-                    guard exact <= reach else { continue }
                     let distance = Swift.max(exact, 0.05)
                     let arriving = Vector<3, Double>(x: -across[0] / distance, y: -across[1] / distance, z: -across[2] / distance)
                     let leaving = Vector<3, Double>(
@@ -116,7 +119,7 @@ extension Acoustics.Room {
                     let directed = source.directivity.gains[chosen.direction]
                     let common = chosen.gain * microphone.gain(from: arriving) / distance
                     for band in gains.indices {
-                        gains[band] *= common * directed.values[band] * Double.math.pow(10, -fading.values[band] * distance / 20)
+                        gains[band] *= common * directed.values[band] * Double.math.pow(10, -fading[band] * distance / 20)
                     }
                     arrivals.append(Arrival(delay: exact / speed, distance: exact, reflections: reflections, direction: chosen.direction, from: arriving, gains: Bands(gains)))
                 }

@@ -9,38 +9,35 @@ extension Acoustics.Room {
 extension Acoustics.Room.Sphere {
     static let order = 48
 
-    static func points(_ order: Int) -> [(way: Vector<3, Double>, weight: Double)] {
-        var points: [(way: Vector<3, Double>, weight: Double)] = []
+    static func points(_ order: Int, _ body: (_ way: Vector<3, Double>, _ weight: Double) -> Void) {
+        precondition(order >= 2)
         let around = 2 * order
-        for (height, weight) in legendre(order) {
+        for index in 0..<order {
+            let (height, weight) = legendre(order, at: index)
             let flat = (1 - height * height).squareRoot()
             for step in (0..<around) {
                 let turn = 2 * Double.pi * (Double(step) + 0.5) / Double(around)
-                points.append((Vector(x: flat * Double.math.cos(turn), y: flat * Double.math.sin(turn), z: height), weight / 2 / Double(around)))
+                body(Vector(x: flat * Double.math.cos(turn), y: flat * Double.math.sin(turn), z: height), weight / 2 / Double(around))
             }
         }
-        return points
     }
 
-    static func legendre(_ order: Int) -> [(node: Double, weight: Double)] {
-        precondition(order >= 2)
-        return (0..<order).map { index in
-            var x = Double.math.cos(Double.pi * (Double(index) + 0.75) / (Double(order) + 0.5))
-            var slope = 0.0
-            for _ in 0..<100 {
-                var p0 = 1.0
-                var p1 = x
-                for n in (2...order) {
-                    let p2 = ((2 * Double(n) - 1) * x * p1 - (Double(n) - 1) * p0) / Double(n)
-                    p0 = p1
-                    p1 = p2
-                }
-                slope = Double(order) * (x * p1 - p0) / (x * x - 1)
-                let step = p1 / slope
-                x -= step
-                if step.magnitude < 1e-15 { break }
+    static func legendre(_ order: Int, at index: Int) -> (node: Double, weight: Double) {
+        var x = Double.math.cos(Double.pi * (Double(index) + 0.75) / (Double(order) + 0.5))
+        var slope = 0.0
+        for _ in 0..<100 {
+            var p0 = 1.0
+            var p1 = x
+            for n in (2...order) {
+                let p2 = ((2 * Double(n) - 1) * x * p1 - (Double(n) - 1) * p0) / Double(n)
+                p0 = p1
+                p1 = p2
             }
-            return (x, 2 / ((1 - x * x) * slope * slope))
+            slope = Double(order) * (x * p1 - p0) / (x * x - 1)
+            let step = p1 / slope
+            x -= step
+            if step.magnitude < 1e-15 { break }
         }
+        return (x, 2 / ((1 - x * x) * slope * slope))
     }
 }

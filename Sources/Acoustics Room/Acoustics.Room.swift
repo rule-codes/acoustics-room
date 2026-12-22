@@ -144,7 +144,7 @@ extension Acoustics.Room {
         using generator: inout some RandomNumberGenerator
     ) -> [[[Double]]] {
         let ring = eyring
-        let longest = ring.values.max() ?? 0
+        let longest = ring.values.reduce(0, Swift.max)
         let half = (Self.wide - 1) / 2
         let lead = (Self.taps - 1) / 2
         let length = Int((mixing + longest * 7 / 6) / interval) + Self.wide
@@ -206,8 +206,8 @@ extension Acoustics.Room {
         let all = sounds.map { responses(from: $0.source, to: microphones, every: interval, mixing: mixing, using: &generator) }
         var total = 0
         for (sound, responses) in zip(sounds, all) {
-            let longest = sound.signals.map(\.count).max() ?? 0
-            let reach = responses.first?.first?.count ?? 0
+            let longest = sound.signals.reduce(0) { Swift.max($0, $1.count) }
+            let reach = responses.joined().reduce(0) { Swift.max($0, $1.count) }
             if longest > 0 && reach > 0 { total = Swift.max(total, longest + reach - 1) }
         }
         var heard = [[Double]](repeating: [Double](repeating: 0, count: total), count: microphones.count)
@@ -247,7 +247,7 @@ extension Acoustics.Room {
                 let each = all[place][index]
                 var paths: [(Int, [Double])] = []
                 if sound.signals.count == 1 {
-                    var summed = [Double](repeating: 0, count: each.first?.count ?? 0)
+                    var summed = [Double](repeating: 0, count: each[0].count)
                     for response in each { for place in response.indices { summed[place] += response[place] } }
                     paths = [(first[place], summed)]
                 } else {
@@ -360,7 +360,7 @@ extension Acoustics.Room {
     }
 
     static func convolve(_ paths: [([Double], [Double])], count: Int) -> [Double] {
-        let needed = paths.map { $0.0.count + $0.1.count - 1 }.max() ?? 0
+        let needed = paths.reduce(0) { Swift.max($0, $1.0.count + $1.1.count - 1) }
         guard needed > 0, count > 0 else { return [Double](repeating: 0, count: count) }
         var size = 1
         while size < needed { size *= 2 }

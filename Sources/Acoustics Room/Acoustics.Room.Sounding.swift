@@ -15,3 +15,6 @@ extension Acoustics.Room {
         }
     }
 }
+
+extension Acoustics.Room.Sounding: Swift.Equatable {}
+extension Acoustics.Room.Sounding: Swift.Hashable {}

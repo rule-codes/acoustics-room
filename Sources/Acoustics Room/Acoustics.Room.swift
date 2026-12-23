@@ -1,13 +1,12 @@
 public import Acoustics
 internal import Complex
-internal import Dispatch
 internal import Fourier
 public import ISO_9613_1
 internal import Numeric
 internal import Point
 internal import Standard_Library_Extensions
-internal import Synchronization
 public import Vector
+internal import _Concurrency
 
 extension Acoustics {
     @frozen public struct Room: Hashable, Sendable {
@@ -202,7 +201,7 @@ extension Acoustics.Room {
         every interval: Double,
         mixing: Double = 0.08,
         using generator: inout some RandomNumberGenerator
-    ) -> [[Double]] {
+    ) async -> [[Double]] {
         let all = sounds.map { responses(from: $0.source, to: microphones, every: interval, mixing: mixing, using: &generator) }
         var total = 0
         for (sound, responses) in zip(sounds, all) {
@@ -230,48 +229,53 @@ extension Acoustics.Room {
             }
         }
         let signals = sounds.flatMap { sound in sound.signals.map { $0 } }
-        // SAFETY: DispatchQueue.concurrentPerform workers each write one spectrum from their own thread; no await inside.
-        let spectra = Mutex<[Int: [Complex.Number<Double>]]>([:])
-        DispatchQueue.concurrentPerform(iterations: signals.count) { index in
-            guard !signals[index].isEmpty else { return }
-            let made = spectrum(signals[index])
-            spectra.withLock { $0[index] = made }
+        let made = await withTaskGroup(of: (Int, [Complex.Number<Double>]).self) { group in
+            for (index, samples) in signals.enumerated() where !samples.isEmpty {
+                group.addTask { (index, spectrum(samples)) }
+            }
+            var made: [Int: [Complex.Number<Double>]] = [:]
+            for await (index, spectrum) in group { made[index] = spectrum }
+            return made
         }
-        let made = spectra.withLock { $0 }
         let first = sounds.indices.map { place in sounds[..<place].reduce(0) { $0 + $1.signals.count } }
-        // SAFETY: DispatchQueue.concurrentPerform workers each write one microphone's response from their own thread; no await inside.
-        let done = Mutex<[Int: [Double]]>([:])
-        DispatchQueue.concurrentPerform(iterations: microphones.count) { [all] index in
-            var sum: [Complex.Number<Double>] = []
-            for (place, sound) in sounds.enumerated() {
-                let each = all[place][index]
-                var paths: [(Int, [Double])] = []
-                if sound.signals.count == 1 {
-                    var summed = [Double](repeating: 0, count: each[0].count)
-                    for response in each { for place in response.indices { summed[place] += response[place] } }
-                    paths = [(first[place], summed)]
-                } else {
-                    paths = Swift.Array(zip(sound.signals.indices.map { first[place] + $0 }, each))
-                }
-                for (signal, response) in paths where !response.isEmpty {
-                    guard let heard = made[signal] else { continue }
-                    let answer = spectrum(response)
-                    if sum.isEmpty {
-                        sum = zip(heard, answer).map { $0 * $1 }
-                    } else {
-                        for bin in heard.indices { sum[bin] += heard[bin] * answer[bin] }
+        let done = await withTaskGroup(of: (Int, [Double]).self) { group in
+            for index in microphones.indices {
+                group.addTask { [all] in
+                    var sum: [Complex.Number<Double>] = []
+                    for (place, sound) in sounds.enumerated() {
+                        let each = all[place][index]
+                        var paths: [(Int, [Double])] = []
+                        if sound.signals.count == 1 {
+                            var summed = [Double](repeating: 0, count: each[0].count)
+                            for response in each { for place in response.indices { summed[place] += response[place] } }
+                            paths = [(first[place], summed)]
+                        } else {
+                            paths = Swift.Array(zip(sound.signals.indices.map { first[place] + $0 }, each))
+                        }
+                        for (signal, response) in paths where !response.isEmpty {
+                            guard let heard = made[signal] else { continue }
+                            let answer = spectrum(response)
+                            if sum.isEmpty {
+                                sum = zip(heard, answer).map { $0 * $1 }
+                            } else {
+                                for bin in heard.indices { sum[bin] += heard[bin] * answer[bin] }
+                            }
+                        }
+                    }
+                    guard !sum.isEmpty else { return (index, []) }
+                    do {
+                        let back = try transform.inverse(real: sum)
+                        return (index, Swift.Array(back.prefix(length)))
+                    } catch {
+                        preconditionFailure("A transform of \(size) samples")
                     }
                 }
             }
-            guard !sum.isEmpty else { return }
-            do {
-                let back = try transform.inverse(real: sum)
-                done.withLock { $0[index] = Swift.Array(back.prefix(length)) }
-            } catch {
-                preconditionFailure("A transform of \(size) samples")
-            }
+            var done: [Int: [Double]] = [:]
+            for await (index, back) in group { done[index] = back }
+            return done
         }
-        for (index, back) in done.withLock({ $0 }) {
+        for (index, back) in done {
             for place in back.indices { heard[index][place] += back[place] }
         }
         if let noise {
@@ -288,8 +292,8 @@ extension Acoustics.Room {
         every interval: Double,
         mixing: Double = 0.08,
         using generator: inout some RandomNumberGenerator
-    ) -> [[Double]] {
-        heard([Sounding(source, signals)], by: microphones, every: interval, mixing: mixing, using: &generator)
+    ) async -> [[Double]] {
+        await heard([Sounding(source, signals)], by: microphones, every: interval, mixing: mixing, using: &generator)
     }
 }
 

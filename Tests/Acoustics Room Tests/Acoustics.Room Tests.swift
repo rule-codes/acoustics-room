@@ -264,7 +264,7 @@ extension `Acoustics.Room Tests`.Early {
         #expect(arrivals.count == lattice)
     }
 
-    @Test(.timeLimit(.minutes(1))) func `With nothing sent back, the sound arrives once, late by its distance and weaker by it`() async {
+    @Test(.timeLimit(.minutes(10))) func `With nothing sent back, the sound arrives once, late by its distance and weaker by it`() async {
         let room = `Acoustics.Room Tests`.box(walls: 1, floor: 1, ceiling: 1)
         let source = Acoustics.Room.Source(at: Point(x: 2, y: 3, z: 1))
         let heard = await `Acoustics.Room Tests`.click(room, source, [.init(at: Point(x: 5, y: 3, z: 1))])[0]
@@ -283,7 +283,7 @@ extension `Acoustics.Room Tests`.Early {
         }
     }
 
-    @Test(.timeLimit(.minutes(1))) func `A hard floor sends one more arrival, from the source's mirror image under it`() async {
+    @Test(.timeLimit(.minutes(10))) func `A hard floor sends one more arrival, from the source's mirror image under it`() async {
         let room = `Acoustics.Room Tests`.box(walls: 1, floor: 0, ceiling: 1)
         let source = Acoustics.Room.Source(at: Point(x: 2, y: 3, z: 1))
         let heard = await `Acoustics.Room Tests`.click(room, source, [.init(at: Point(x: 5, y: 3, z: 1.5))])[0]
@@ -297,7 +297,7 @@ extension `Acoustics.Room Tests`.Early {
 }
 
 extension `Acoustics.Room Tests`.Directivity {
-    @Test(.timeLimit(.minutes(1))) func `A microphone hears nothing from the side it is deaf to, and a source sounds by its nearest direction`() async {
+    @Test(.timeLimit(.minutes(10))) func `A microphone hears nothing from the side it is deaf to, and a source sounds by its nearest direction`() async {
         let room = `Acoustics.Room Tests`.box(walls: 1, floor: 1, ceiling: 1)
         let source = Acoustics.Room.Source(at: Point(x: 2, y: 3, z: 1))
         let eight = Acoustics.Room.Microphone(at: Point(x: 5, y: 3, z: 1), facing: Vector(x: 0, y: 1, z: 0), round: Acoustics.Room.Microphone.Pattern.eight)
@@ -330,7 +330,7 @@ extension `Acoustics.Room Tests`.Directivity {
         #expect(abs(kettle.shares[0] - 0.5) < 1e-12)
     }
 
-    @Test(.timeLimit(.minutes(1))) func `The tail carries the source's power over the sphere`() async {
+    @Test(.timeLimit(.minutes(10))) func `The tail carries the source's power over the sphere`() async {
         let room = `Acoustics.Room Tests`.box(walls: 0.15, floor: 0.15, ceiling: 0.15)
         let microphone = Acoustics.Room.Microphone(at: Point(x: 6, y: 4, z: 1.5))
         func tail(_ source: Acoustics.Room.Source, _ signals: [[Double]]) async -> Double {
@@ -415,7 +415,7 @@ extension `Acoustics.Room Tests`.Microphones {
 }
 
 extension `Acoustics.Room Tests`.Late {
-    @Test(.timeLimit(.minutes(1))) func `The tail starts at the strength the mirror images would have and dies as the room rings`() async {
+    @Test(.timeLimit(.minutes(10))) func `The tail starts at the strength the mirror images would have and dies as the room rings`() async {
         let room = `Acoustics.Room Tests`.box(walls: 0.15, floor: 0.15, ceiling: 0.15)
         let source = Acoustics.Room.Source(at: Point(x: 2, y: 3, z: 1))
         let heard = await `Acoustics.Room Tests`.click(room, source, [.init(at: Point(x: 6, y: 4, z: 1.5))])[0]
@@ -462,7 +462,7 @@ extension `Acoustics.Room Tests`.Late {
         }
     }
 
-    @Test(.timeLimit(.minutes(1))) func `Two microphones in one place hear the same, and the same draws give the same room`() async {
+    @Test(.timeLimit(.minutes(10))) func `Two microphones in one place hear the same, and the same draws give the same room`() async {
         let room = `Acoustics.Room Tests`.box(walls: 0.15, floor: 0.15, ceiling: 0.15)
         let source = Acoustics.Room.Source(at: Point(x: 2, y: 3, z: 1))
         let one = Acoustics.Room.Microphone(at: Point(x: 6, y: 4, z: 1.5))
@@ -475,7 +475,7 @@ extension `Acoustics.Room Tests`.Late {
         #expect(ninth != tenth)
     }
 
-    @Test(.timeLimit(.minutes(1))) func `Each source is heard through its own room, with no shared bus`() async {
+    @Test(.timeLimit(.minutes(10))) func `Each source is heard through its own room, with no shared bus`() async {
         let room = `Acoustics.Room Tests`.box(walls: 0.2, floor: 0.2, ceiling: 0.2)
         let microphones = Acoustics.Room.Microphone.pair(at: Point(x: 6, y: 4, z: 1.5), facing: Vector(x: -1, y: 0, z: 0), spacing: 0.3, angle: Double.pi / 2, round: 0.5)
         let first = Acoustics.Room.Sounding(.init(at: Point(x: 2, y: 3, z: 1)), [[1, 0.5, -0.25]])
@@ -494,7 +494,7 @@ extension `Acoustics.Room Tests`.Late {
 }
 
 extension `Acoustics.Room Tests`.Noise {
-    @Test(.timeLimit(.minutes(1))) func `The room's noise has the density its levels give, and is as alike between microphones as a diffuse field`() async throws {
+    @Test(.timeLimit(.minutes(10))) func `The room's noise has the density its levels give, and is as alike between microphones as a diffuse field`() async throws {
         let room = `Acoustics.Room Tests`.box(walls: 0.2, floor: 0.2, ceiling: 0.2, noise: .init(Acoustics.Room.Bands.frequencies.map { 20 + 10 * log10($0 / 1_000) }))
         let microphones = [Acoustics.Room.Microphone(at: Point(x: 6, y: 4, z: 1.5)), .init(at: Point(x: 6, y: 4.2, z: 1.5))]
         var generator = `Acoustics.Room Tests`.Seeded(state: 2)

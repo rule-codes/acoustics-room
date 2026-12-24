@@ -44,7 +44,7 @@ extension Acoustics.Room.Bands {
     }
 
     static func fill(_ kernel: inout [Double], heights: inout [Double], lines: Int, late: Double, every interval: Double, shaped shape: (Double) -> Double) {
-        let half = Double(kernel.count - 1) / 2
+        let half = Double(kernel.endIndex - 1) / 2
         for line in 0...lines / 2 { heights[line] = shape(Double(line) / (Double(lines) * interval)) }
         for tap in kernel.indices {
             let place = Double(tap) - half - late

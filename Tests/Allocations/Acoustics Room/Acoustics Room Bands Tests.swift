@@ -1,6 +1,7 @@
 #if (os(macOS) || os(Linux)) && !DEBUG
     import Acoustics_Room
     import Benchmark
+    import Point
     import Testing
 
     extension Allocations {
@@ -56,6 +57,37 @@
             let microphone = Acoustics.Room.Microphone(at: Point(x: 2, y: 2, z: 1.5))
             Self.record("Acoustics.Room.arrivals(from:to:within:)", expected: 2) {
                 Benchmark.consume(room.arrivals(from: source, to: microphone, within: 0.005))
+            }
+        }
+
+        @Test
+        func `Responses keep their arrays and a fixed set of work buffers`() {
+            let room = Acoustics.Room.chamber
+            let point = Point<3, Double>(x: 1.5, y: 1.5, z: 1.5)
+            let source = Acoustics.Room.Source(at: point)
+            let microphones = [Acoustics.Room.Microphone(at: point)]
+            var generator = SystemRandomNumberGenerator()
+            // CEILING: The response arrays, the reverberation times, the factors, and the buffers each arrival and band refill.
+            Self.record("Acoustics.Room.responses(from:to:every:mixing:using:)", expected: 17) {
+                Benchmark.consume(room.responses(from: source, to: microphones, every: 1.5, using: &generator))
+            }
+        }
+
+        @Test
+        func `Hearing sounds keeps one array for each microphone beside its transforms`() async {
+            let room = Acoustics.Room.chamber
+            let point = Point<3, Double>(x: 1.5, y: 1.5, z: 1.5)
+            let source = Acoustics.Room.Source(at: point)
+            let microphones = [Acoustics.Room.Microphone(at: point)]
+            let signals = [[1.5]]
+            let sounds = [Acoustics.Room.Sounding(source, signals)]
+            var generator = SystemRandomNumberGenerator()
+            // CEILING: The responses, the Fourier transform and its spectra, and the tasks that make them.
+            await Self.record("Acoustics.Room.heard(_:by:every:mixing:using:)", expected: 57) {
+                Benchmark.consume(await room.heard(sounds, by: microphones, every: 1.5, using: &generator))
+            }
+            await Self.record("Acoustics.Room.heard(_:from:by:every:mixing:using:)", expected: 58) {
+                Benchmark.consume(await room.heard(signals, from: source, by: microphones, every: 1.5, using: &generator))
             }
         }
     }

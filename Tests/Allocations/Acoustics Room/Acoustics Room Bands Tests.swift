@@ -73,7 +73,7 @@
             }
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `Hearing sounds keeps one array for each microphone beside its transforms`() async {
             let room = Acoustics.Room.chamber
             let point = Point<3, Double>(x: 1.5, y: 1.5, z: 1.5)

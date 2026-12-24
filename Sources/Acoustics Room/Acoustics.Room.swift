@@ -77,27 +77,39 @@ extension Acoustics.Room {
 
 extension Acoustics.Room {
     public func arrivals(from source: Source, to microphone: Microphone, within: Double) -> [Arrival] {
+        var arrivals: [Arrival] = []
+        images(from: source, to: microphone, within: within) { distance, reflections, direction, arriving, gains in
+            arrivals.append(Arrival(delay: distance / speed, distance: distance, reflections: reflections, direction: direction, from: arriving, gains: Bands(gains.indices.map { gains[$0] })))
+        }
+        return arrivals
+    }
+
+    func images(
+        from source: Source,
+        to microphone: Microphone,
+        within: Double,
+        _ image: (_ distance: Double, _ reflections: Int, _ direction: Int, _ arriving: Vector<3, Double>, _ gains: [7 of Double]) -> Void
+    ) {
         let reach = speed * within
         let fading = [7 of Double] { air.attenuation(at: Bands.frequencies[$0]) }
         let most = [3 of Int] { Int(reach / size[Ordinal(UInt($0))]) + 1 }
-        var arrivals: [Arrival] = []
         for x in (-most[0]...most[0]) {
             for y in (-most[1]...most[1]) {
                 for z in (-most[2]...most[2]) {
                     let order: [3 of Int] = [x, y, z]
-                    var image: [3 of Double] = [0, 0, 0]
+                    var mirrored: [3 of Double] = [0, 0, 0]
                     var reflections = 0
                     for axis in order.indices {
                         let count = order[axis]
-                        image[axis] =
+                        mirrored[axis] =
                             count % 2 == 0
                             ? Double(count) * size[Ordinal(UInt(axis))] + source.position[Ordinal(UInt(axis))] : Double(count + 1) * size[Ordinal(UInt(axis))] - source.position[Ordinal(UInt(axis))]
                         reflections += Int(count.magnitude)
                     }
-                    let across: [3 of Double] = [microphone.position[0] - image[0], microphone.position[1] - image[1], microphone.position[2] - image[2]]
+                    let across: [3 of Double] = [microphone.position[0] - mirrored[0], microphone.position[1] - mirrored[1], microphone.position[2] - mirrored[2]]
                     let exact = (across[0] * across[0] + across[1] * across[1] + across[2] * across[2]).squareRoot()
                     guard exact <= reach else { continue }
-                    var gains = [Double](repeating: 1, count: Bands.frequencies.count)
+                    var gains = [7 of Double](repeating: 1)
                     for axis in order.indices {
                         let count = order[axis]
                         let bounces = Int(count.magnitude)
@@ -120,11 +132,10 @@ extension Acoustics.Room {
                     for band in gains.indices {
                         gains[band] *= common * directed.values[band] * Double.math.pow(10, -fading[band] * distance / 20)
                     }
-                    arrivals.append(Arrival(delay: exact / speed, distance: exact, reflections: reflections, direction: chosen.direction, from: arriving, gains: Bands(gains)))
+                    image(exact, reflections, chosen.direction, arriving, gains)
                 }
             }
         }
-        return arrivals
     }
 }
 
@@ -152,13 +163,18 @@ extension Acoustics.Room {
             repeating: [[Double]](repeating: [Double](repeating: 0, count: length), count: directions),
             count: microphones.count
         )
+        var heights = [Double](repeating: 0, count: Self.fine / 2 + 1)
+        var early = [Double](repeating: 0, count: Self.taps)
         for (index, microphone) in microphones.enumerated() {
-            for arrival in arrivals(from: source, to: microphone, within: mixing) {
-                let delay = arrival.delay / interval
+            images(from: source, to: microphone, within: mixing) { distance, _, direction, _, gains in
+                let delay = distance / speed / interval
                 let whole = Int(delay)
-                let gains = arrival.gains
-                let kernel = Bands.kernel(taps: Self.taps, lines: Self.lines, late: delay - Double(whole), every: interval) { gains.value(at: $0) }
-                Self.add(kernel, scaled: 1, into: &responses[index][arrival.direction], late: whole - lead)
+                Bands.fill(&early, heights: &heights, lines: Self.lines, late: delay - Double(whole), every: interval) { frequency in
+                    var sum = 0.0
+                    for band in gains.indices { sum += gains[band] * Bands.share(of: band, at: frequency) }
+                    return sum
+                }
+                Self.add(early, scaled: 1, into: &responses[index][direction], late: whole - lead)
             }
         }
         guard !microphones.isEmpty else { return responses }
@@ -166,22 +182,23 @@ extension Acoustics.Room {
         let shares = source.shares
         let each = Self.density / Double(directions)
         let level = (4 * Double.pi * speed / (volume * Self.density)).squareRoot()
+        var kernels = microphones.indices.map { listener in [[Double]](repeating: [Double](repeating: 0, count: Self.wide), count: listener + 1) }
+        var pulses: [(place: Int, sign: Double)] = []
         for band in Bands.frequencies.indices {
             let seconds = ring.values[band]
-            var kernels = [[[Double]]](repeating: [], count: microphones.count)
             for listener in microphones.indices {
                 for draw in 0...listener {
-                    let kernel = Bands.kernel(taps: Self.wide, lines: Self.fine, late: 0, every: interval) { frequency in
+                    Bands.fill(&kernels[listener][draw], heights: &heights, lines: Self.fine, late: 0, every: interval) { frequency in
                         let line = Int((frequency * Double(Self.fine) * interval).rounded())
-                        return Bands.share(of: band, at: frequency).squareRoot() * factors[line][listener][draw]
+                        return Bands.share(of: band, at: frequency).squareRoot() * factors[(line * microphones.count + listener) * microphones.count + draw]
                     }
-                    kernels[listener].append(kernel.map { $0 * microphones[listener].everywhere })
+                    for tap in kernels[listener][draw].indices { kernels[listener][draw][tap] *= microphones[listener].everywhere }
                 }
             }
             for direction in source.directivity.directions.indices {
                 let gain = source.directivity.gains[direction].values[band] * (Double(directions) * shares[direction]).squareRoot()
                 for draw in microphones.indices {
-                    let pulses = Self.velvet(from: mixing, ringing: seconds, each: each, every: interval, using: &generator)
+                    Self.velvet(into: &pulses, from: mixing, ringing: seconds, each: each, every: interval, using: &generator)
                     guard gain != 0 else { continue }
                     for (place, sign) in pulses {
                         let size = sign * gain * level * Double.math.exp(-6.908 * Double(place) * interval / seconds)
@@ -298,33 +315,35 @@ extension Acoustics.Room {
 }
 
 extension Acoustics.Room {
-    static func factors(_ microphones: [Microphone], lines: Int, every interval: Double, speed: Double) -> [[[Double]]] {
+    static func factors(_ microphones: [Microphone], lines: Int, every interval: Double, speed: Double) -> [Double] {
         let count = microphones.count
-        return (0...lines / 2).map { line in
+        var factors = [Double](repeating: 0, count: (lines / 2 + 1) * count * count)
+        var matrix = [Double](repeating: 0, count: count * count)
+        for line in 0...lines / 2 {
             let frequency = Double(line) / (Double(lines) * interval)
-            var matrix = [[Double]](repeating: [Double](repeating: 0, count: count), count: count)
-            for row in matrix.indices {
-                matrix[row][row] = 1
+            for row in 0..<count {
+                matrix[row * count + row] = 1
                 for column in 0..<row {
                     let alike = Swift.min(Swift.max(Microphone.coherence(microphones[row], microphones[column], at: frequency, speed: speed), -1), 1)
-                    matrix[row][column] = alike
-                    matrix[column][row] = alike
+                    matrix[row * count + column] = alike
+                    matrix[column * count + row] = alike
                 }
             }
-            var factor = [[Double]](repeating: [Double](repeating: 0, count: count), count: count)
-            for row in factor.indices {
+            let base = line * count * count
+            for row in 0..<count {
                 for column in 0...row {
-                    var sum = matrix[row][column]
-                    for inner in 0..<column { sum -= factor[row][inner] * factor[column][inner] }
+                    var sum = matrix[row * count + column]
+                    for inner in 0..<column { sum -= factors[base + row * count + inner] * factors[base + column * count + inner] }
                     if row == column {
-                        factor[row][row] = Swift.max(sum, 0).squareRoot()
+                        factors[base + row * count + row] = Swift.max(sum, 0).squareRoot()
                     } else {
-                        factor[row][column] = factor[column][column] > 1e-9 ? sum / factor[column][column] : 0
+                        let pivot = factors[base + column * count + column]
+                        factors[base + row * count + column] = pivot > 1e-9 ? sum / pivot : 0
                     }
                 }
             }
-            return factor
         }
+        return factors
     }
 
     static func noise(_ levels: Bands, for microphones: [Microphone], count: Int, every interval: Double, speed: Double, using generator: inout some RandomNumberGenerator) -> [[Double]] {
@@ -348,7 +367,7 @@ extension Acoustics.Room {
                     guard frequency > 0 else { return 0 }
                     let line = Int((frequency * Double(fine) * interval).rounded())
                     let density = Double.math.pow(10, densities.value(at: frequency) / 10)
-                    return (density / (2 * interval)).squareRoot() * factors[line][listener][index]
+                    return (density / (2 * interval)).squareRoot() * factors[(line * microphones.count + listener) * microphones.count + index]
                 }
                 return (draws[index], kernel.map { $0 * microphones[listener].everywhere })
             }
@@ -388,11 +407,18 @@ extension Acoustics.Room {
         }
     }
 
-    static func velvet(from start: Double, ringing: Double, each: Double, every interval: Double, using generator: inout some RandomNumberGenerator) -> [(place: Int, sign: Double)] {
+    static func velvet(
+        into pulses: inout [(place: Int, sign: Double)],
+        from start: Double,
+        ringing: Double,
+        each: Double,
+        every interval: Double,
+        using generator: inout some RandomNumberGenerator
+    ) {
         let cell = 1 / (each * interval)
         let first = start / interval
         let cells = Int(ringing * 70 / 60 / interval / cell)
-        var pulses: [(place: Int, sign: Double)] = []
+        pulses.removeAll(keepingCapacity: true)
         pulses.reserveCapacity(Swift.max(cells, 0))
         var index = 0
         while index < cells {
@@ -401,7 +427,6 @@ extension Acoustics.Room {
             pulses.append((Int(first + (Double(index) + offset) * cell), coin < 0.5 ? -1 : 1))
             index += 1
         }
-        return pulses
     }
 
     static func add(_ signal: [Double], scaled weight: Double, into sum: inout [Double], late: Int) {

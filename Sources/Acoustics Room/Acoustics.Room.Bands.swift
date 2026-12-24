@@ -37,13 +37,21 @@ extension Acoustics.Room.Bands {
     }
 
     static func kernel(taps: Int, lines: Int, late: Double, every interval: Double, shaped shape: (Double) -> Double) -> [Double] {
-        let half = Double(taps - 1) / 2
         var heights = [Double](repeating: 0, count: lines / 2 + 1)
-        for line in heights.indices { heights[line] = shape(Double(line) / (Double(lines) * interval)) }
         var kernel = [Double](repeating: 0, count: taps)
+        fill(&kernel, heights: &heights, lines: lines, late: late, every: interval, shaped: shape)
+        return kernel
+    }
+
+    static func fill(_ kernel: inout [Double], heights: inout [Double], lines: Int, late: Double, every interval: Double, shaped shape: (Double) -> Double) {
+        let half = Double(kernel.count - 1) / 2
+        for line in 0...lines / 2 { heights[line] = shape(Double(line) / (Double(lines) * interval)) }
         for tap in kernel.indices {
             let place = Double(tap) - half - late
-            guard place.magnitude < half + 1 else { continue }
+            guard place.magnitude < half + 1 else {
+                kernel[tap] = 0
+                continue
+            }
             var sum = heights[0]
             let turn = 2 * Double.math.cos(2 * Double.pi * place / Double(lines))
             var before = 1.0
@@ -59,6 +67,5 @@ extension Acoustics.Room.Bands {
             sum += heights[lines / 2] * Double.math.cos(Double.pi * place)
             kernel[tap] = sum / Double(lines) * (1 + Double.math.cos(Double.pi * place / (half + 1))) / 2
         }
-        return kernel
     }
 }

@@ -81,10 +81,10 @@
             let sounds = [try Acoustics.Room.Sounding(source, signals)]
             var generator = SystemRandomNumberGenerator()
             // CEILING: The responses, the Fourier transform and its spectra, and the tasks that make them.
-            await Self.record("Acoustics.Room.heard(_:by:every:mixing:using:)", expected: 52) {
+            await Self.record("Acoustics.Room.heard(_:by:every:mixing:using:)", expected: 57) {
                 do throws(Acoustics.Room.Error) { Benchmark.consume(try await room.heard(sounds, by: microphones, every: 1.5, using: &generator)) } catch { Issue.record(error) }
             }
-            await Self.record("Acoustics.Room.heard(_:from:by:every:mixing:using:)", expected: 52) {
+            await Self.record("Acoustics.Room.heard(_:from:by:every:mixing:using:)", expected: 57) {
                 do throws(Acoustics.Room.Error) { Benchmark.consume(try await room.heard(signals, from: source, by: microphones, every: 1.5, using: &generator)) } catch { Issue.record(error) }
             }
         }

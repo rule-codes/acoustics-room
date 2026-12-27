@@ -77,6 +77,7 @@ extension `Acoustics.Room Tests`.Silence {
         let beside = try await Self.heard([.init(Self.dumb, [[1]]), .init(Self.dumb, []), sound])
         #expect(alone[0].contains { abs($0) > 0.1 })
         #expect(beside == alone)
+        #expect(try await Self.heard([sound, .init(Refusals.source, [[]])]) == alone)
     }
 
     @Test(.hang) func `With nothing to hear, each microphone hears no sample, noise or not`() async throws {
@@ -151,6 +152,14 @@ extension `Acoustics.Room Tests`.Directivity {
     }
 }
 
+extension `Acoustics.Room Tests`.Bands {
+    @Test func `One band changes and leaves the others`() {
+        var bands = Acoustics.Room.Bands(repeating: 1)
+        bands.values[2] = 3
+        #expect(bands == Acoustics.Room.Bands([1, 1, 3, 1, 1, 1, 1]))
+    }
+}
+
 extension `Acoustics.Room Tests`.Early {
     @Test func `An image as far as the sound reaches is still an arrival`() throws {
         let room = `Acoustics.Room Tests`.box(walls: 0.1, floor: 0.1, ceiling: 0.1)
@@ -210,7 +219,22 @@ extension `Acoustics.Room Tests`.Late {
         let half = try tail(1 << 63)
         #expect(try half == tail(3 << 62))
         #expect(try half == tail(1 << 61).map { -$0 })
-        #expect(half.contains { $0 != 0 })
+        #expect(half.reduce(0, +) > 0)
+    }
+
+    @Test func `The tail is loudest where it starts`() throws {
+        let room = `Acoustics.Room Tests`.box(walls: 0.8, floor: 0.8, ceiling: 0.8)
+        var generator = `Acoustics.Room Tests`.Seeded(state: 3)
+        let tail = try room.responses(
+            from: .init(at: Point(x: 2, y: 3, z: 1)),
+            to: [.init(at: Point(x: 5, y: 3, z: 1))],
+            every: `Acoustics.Room Tests`.interval,
+            mixing: 0,
+            using: &generator
+        )[0][0]
+        func energy(_ places: Range<Int>) -> Double { tail[places].reduce(0) { $0 + $1 * $1 } }
+        #expect(energy(0..<200) > energy(400..<600))
+        #expect(energy(400..<600) > energy(1_600..<1_800))
     }
 
     @Test func `A third microphone is as alike to the second as a diffuse field makes it`() throws {

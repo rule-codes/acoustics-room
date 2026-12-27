@@ -291,8 +291,7 @@ extension Acoustics.Room {
         var heard: [[Double]] = []
         heard.reserveCapacity(microphones.count)
         for ear in microphones.indices {
-            guard let one = ears[ear] else { continue }
-            heard.append(try one.get())
+            if let one = ears[ear] { heard.append(try one.get()) }
         }
         return heard
     }

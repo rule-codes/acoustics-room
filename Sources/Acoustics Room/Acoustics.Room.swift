@@ -47,7 +47,7 @@ extension Acoustics.Room {
     func absorbing(in band: Int) -> Double {
         var sum = 0.0
         for axis in 0..<3 {
-            let face = size[Ordinal(UInt((axis + 1) % 3))] * size[Ordinal(UInt((axis + 2) % 3))]
+            let face = size.components[(axis + 1) % 3] * size.components[(axis + 2) % 3]
             sum += face * (near[axis].values[band] + far[axis].values[band])
         }
         return sum / area
@@ -92,7 +92,7 @@ extension Acoustics.Room {
     ) {
         let reach = speed * within
         let fading = [7 of Double] { air.attenuation(at: Bands.frequencies[$0]) }
-        let most = [3 of Int] { Int(reach / size[Ordinal(UInt($0))]) + 1 }
+        let most = [3 of Int] { Int(reach / size.components[$0]) + 1 }
         for x in (-most[0]...most[0]) {
             for y in (-most[1]...most[1]) {
                 for z in (-most[2]...most[2]) {
@@ -103,7 +103,8 @@ extension Acoustics.Room {
                         let count = order[axis]
                         mirrored[axis] =
                             count % 2 == 0
-                            ? Double(count) * size[Ordinal(UInt(axis))] + source.position[Ordinal(UInt(axis))] : Double(count + 1) * size[Ordinal(UInt(axis))] - source.position[Ordinal(UInt(axis))]
+                            ? Double(count) * size.components[axis] + source.position.coordinates.components[axis]
+                            : Double(count + 1) * size.components[axis] - source.position.coordinates.components[axis]
                         reflections += Int(count.magnitude)
                     }
                     let across: [3 of Double] = [microphone.position[0] - mirrored[0], microphone.position[1] - mirrored[1], microphone.position[2] - mirrored[2]]

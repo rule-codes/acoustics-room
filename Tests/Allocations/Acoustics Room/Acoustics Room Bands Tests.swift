@@ -54,7 +54,7 @@
             let source = Acoustics.Room.Source(at: Point(x: 1, y: 1, z: 1))
             let microphone = Acoustics.Room.Microphone(at: Point(x: 2, y: 2, z: 1.5))
             Self.record("Acoustics.Room.arrivals(from:to:within:)", expected: 1) {
-                Benchmark.consume(try? room.arrivals(from: source, to: microphone, within: 0.005))
+                do throws(Acoustics.Room.Error) { Benchmark.consume(try room.arrivals(from: source, to: microphone, within: 0.005)) } catch { Issue.record(error) }
             }
         }
 
@@ -67,7 +67,7 @@
             var generator = SystemRandomNumberGenerator()
             // CEILING: The response arrays, the reverberation times, the factors, and the buffers each arrival and band refill.
             Self.record("Acoustics.Room.responses(from:to:every:mixing:using:)", expected: 17) {
-                Benchmark.consume(try? room.responses(from: source, to: microphones, every: 1.5, using: &generator))
+                do throws(Acoustics.Room.Error) { Benchmark.consume(try room.responses(from: source, to: microphones, every: 1.5, using: &generator)) } catch { Issue.record(error) }
             }
         }
 
@@ -82,10 +82,10 @@
             var generator = SystemRandomNumberGenerator()
             // CEILING: The responses, the Fourier transform and its spectra, and the tasks that make them.
             await Self.record("Acoustics.Room.heard(_:by:every:mixing:using:)", expected: 52) {
-                Benchmark.consume(try? await room.heard(sounds, by: microphones, every: 1.5, using: &generator))
+                do throws(Acoustics.Room.Error) { Benchmark.consume(try await room.heard(sounds, by: microphones, every: 1.5, using: &generator)) } catch { Issue.record(error) }
             }
             await Self.record("Acoustics.Room.heard(_:from:by:every:mixing:using:)", expected: 52) {
-                Benchmark.consume(try? await room.heard(signals, from: source, by: microphones, every: 1.5, using: &generator))
+                do throws(Acoustics.Room.Error) { Benchmark.consume(try await room.heard(signals, from: source, by: microphones, every: 1.5, using: &generator)) } catch { Issue.record(error) }
             }
         }
     }

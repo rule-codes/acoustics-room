@@ -1,5 +1,12 @@
 [
   {
+    "place": "Sources/Acoustics Room/Acoustics.Room.Source.swift shares index",
+    "digest": "4fed48e0007aa6bb-fe7cbed4ddddf964",
+    "claim": "safe",
+    "reason": "nearest(to:) answers a place of directivity.ways, for leaving(_:) takes it from ways.enumerated(), and shares is made with ways.count elements.",
+    "writer": 9918
+  },
+  {
     "place": "Sources/Acoustics Room/Acoustics.Room.swift rooms range",
     "digest": "08811eb8bb9e9ff7-726e24cd361e48fe",
     "claim": "safe",

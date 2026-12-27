@@ -1,0 +1,65 @@
+[
+  {
+    "place": "Sources/Acoustics Room/Acoustics.Room.Source.swift shares index",
+    "digest": "4fed48e0007aa6bb-fe7cbed4ddddf964",
+    "claim": "safe",
+    "reason": "nearest(to:) answers a place of directivity.ways, for leaving(_:) takes it from ways.enumerated(), and shares is made with ways.count elements.",
+    "writer": 9918
+  },
+  {
+    "place": "Sources/Acoustics Room/Acoustics.Room.swift rooms range",
+    "digest": "08811eb8bb9e9ff7-f6ffbd4b97b49b94",
+    "claim": "safe",
+    "reason": "most is Int(whole) + 1 with whole a UInt32, so it is at least 1 and at most 2^32: its negation fits and lies below it.",
+    "writer": 9918
+  },
+  {
+    "place": "Sources/Acoustics Room/Acoustics.Room.swift convolved unseen",
+    "digest": "c57d584523ecab4a-a2d06312ae58faa9",
+    "claim": "safe",
+    "reason": "Result.get() returns the success or throws the failure and stops on neither; every Result here is made by Result { } around a call that throws.",
+    "writer": 9918
+  },
+  {
+    "place": "Sources/Acoustics Room/Acoustics.Room.swift sum index",
+    "digest": "3507b2a97f48f16d-02a1308899b4742e",
+    "claim": "safe",
+    "reason": "ear comes from microphones.indices in convolved(_:for:), whose sounds hold what responses(from:to:every:mixing:using:) made for the same microphones: one element for each of them.",
+    "writer": 9918
+  },
+  {
+    "place": "Sources/Acoustics Room/Acoustics.Room.swift sum unseen",
+    "digest": "5876be99d22807f8-02a1308899b4742e",
+    "claim": "safe",
+    "reason": "Result.get() returns the success or throws the failure and stops on neither; every Result here is made by Result { } around a call that throws.",
+    "writer": 9918
+  },
+  {
+    "place": "Sources/Acoustics Room/Acoustics.Room.swift lay index",
+    "digest": "f17c5590559991be-7a45f915cd8dbb08",
+    "claim": "safe",
+    "reason": "responses(from:to:every:mixing:using:) makes responses with one element for each microphone, and hands over a listener that enumerated() counted over the same microphones.",
+    "writer": 9918
+  },
+  {
+    "place": "Sources/Acoustics Room/Acoustics.Room.swift lay index",
+    "digest": "1ac597c5650e13ee-7a45f915cd8dbb08",
+    "claim": "safe",
+    "reason": "Each microphone has one response for each of the source's ways, and direction is a place of those ways: leaving(_:) and the loop over ways count it with enumerated().",
+    "writer": 9918
+  },
+  {
+    "place": "Sources/Acoustics Room/Acoustics.Room.swift add index",
+    "digest": "e0cabffdd937e79c-7eeb77b487792a10",
+    "claim": "safe",
+    "reason": "index runs from max(0, -late) to below sum.count - late, both set in the lines above, so index + late lies from 0 to below sum.count.",
+    "writer": 9918
+  },
+  {
+    "place": "Sources/Acoustics Room/Acoustics.Room.swift add index",
+    "digest": "0f20623313be72cf-7eeb77b487792a10",
+    "claim": "safe",
+    "reason": "index runs from max(0, -late), which is not negative, to below min(signal.count, sum.count - late), both set in the lines above.",
+    "writer": 9918
+  }
+]

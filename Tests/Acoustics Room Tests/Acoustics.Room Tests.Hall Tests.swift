@@ -47,7 +47,7 @@ extension `Acoustics.Room Tests`.Reverberation {
             floor: [0.30, 0.36, 0.42, 0.46, 0.50, 0.52, 0.52],
             ceiling: [0.26, 0.23, 0.21, 0.22, 0.28, 0.44, 0.58]
         )
-        let frequencies = Acoustics.Room.Bands.frequencies
+        let frequencies = Acoustics.Room.Bands.frequencies.indices.map { Acoustics.Room.Bands.frequencies[$0] }
         let eyring = frequencies.indices.map { band in
             let mean = (walls * absorptions.walls[band] + flat * absorptions.floor[band] + flat * absorptions.ceiling[band]) / area
             let m = room.air.attenuation(at: frequencies[band]) * log(10) / 10
@@ -62,7 +62,7 @@ extension `Acoustics.Room Tests`.Reverberation {
         var energies = [[Double]](repeating: [], count: frequencies.count)
         for seed in [0, 1, 2, 3] {
             var generator = Tests.Seeded(state: UInt64(seed))
-            let responses = room.responses(from: hall.source, to: hall.microphones, every: Tests.interval, using: &generator)
+            let responses = try room.responses(from: hall.source, to: hall.microphones, every: Tests.interval, using: &generator)
             for each in responses {
                 var summed = [Double](repeating: 0, count: each[0].count)
                 for direction in each { for place in summed.indices where place >= Int(0.09 * Tests.rate) { summed[place] += direction[place] } }
@@ -83,7 +83,7 @@ extension `Acoustics.Room Tests`.Reverberation {
                 guard octaves < width else { continue }
                 let filter = pow(cos(Double.pi / 2 * octaves / width), 4)
                 for other in frequencies.indices {
-                    var unit = [Double](repeating: 0, count: frequencies.count)
+                    var unit = [7 of Double](repeating: 0)
                     unit[other] = 1
                     weights[other] += filter * Acoustics.Room.Bands(unit).value(at: f)
                 }

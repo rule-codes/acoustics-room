@@ -34,6 +34,7 @@ let package = Package(
             dependencies: [
                 .target(name: "Acoustics Room"),
                 .product(name: "Fourier", package: "fourier"),
+                .product(name: "Standard Library Extensions Test Support", package: "standard-library-extensions"),
             ]
         ),
     ],

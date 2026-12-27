@@ -20,7 +20,11 @@ extension Acoustics.Room {
 }
 
 extension Acoustics.Room.Source {
-    public func nearest(to way: Vector<3, Double>) -> (direction: Int, gain: Double) {
+    public func nearest(to way: Vector<3, Double>) -> (direction: Int, gain: Double)? {
+        leaving(way).map { ($0.direction, $0.gain) }
+    }
+
+    func leaving(_ way: Vector<3, Double>) -> (direction: Int, gain: Double, bands: Acoustics.Room.Bands)? {
         var seen = way
         var gain = 1.0
         if way[2] < floor {
@@ -29,22 +33,22 @@ extension Acoustics.Room.Source {
             seen = flat > 0 ? Vector(x: way[0] / flat * lifted, y: way[1] / flat * lifted, z: floor) : Vector(x: 0, y: 0, z: 1)
             gain = shade
         }
-        var best = 0
+        var best = directivity.ways.first.map { (direction: 0, gain: gain, bands: $0.gains) }
         var most = -Double.infinity
-        for (index, direction) in directivity.directions.enumerated() {
-            let along = direction.dot(seen)
+        for (index, way) in directivity.ways.enumerated() {
+            let along = way.direction.dot(seen)
             if along > most {
                 most = along
-                best = index
+                best = (index, gain, way.gains)
             }
         }
-        return (best, gain)
+        return best
     }
 
     public var shares: [Double] {
-        var shares = [Double](repeating: 0, count: directivity.directions.count)
-        Acoustics.Room.Sphere.points(Acoustics.Room.Sphere.order) { way, weight in
-            let chosen = nearest(to: way)
+        var shares = [Double](repeating: 0, count: directivity.ways.count)
+        Acoustics.Room.Sphere.points { way, weight in
+            guard let chosen = nearest(to: way) else { return }
             shares[chosen.direction] += weight * chosen.gain * chosen.gain
         }
         return shares

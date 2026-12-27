@@ -2,14 +2,11 @@ public import Acoustics
 
 extension Acoustics.Room {
     public struct Sounding: Sendable {
-        public var source: Source
-        public var signals: [[Double]]
+        public let source: Source
+        public let signals: [[Double]]
 
-        public init(_ source: Source, _ signals: [[Double]]) {
-            precondition(
-                signals.count == 1 || signals.count == source.directivity.directions.count,
-                "One signal for each of the source's directions, or one for all"
-            )
+        public init(_ source: Source, _ signals: [[Double]]) throws(Error) {
+            guard signals.count == 1 || signals.count == source.directivity.ways.count else { throw .signals }
             self.source = source
             self.signals = signals
         }

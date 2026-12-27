@@ -55,7 +55,6 @@ extension Acoustics.Room.Microphone {
 
     public static func coherence(_ first: Self, _ second: Self, at frequency: Double, speed: Double) -> Double {
         let power = first.everywhere * second.everywhere
-        guard power > 0 else { return 0 }
         let across = [second.position[0] - first.position[0], second.position[1] - first.position[1], second.position[2] - first.position[2]]
         let distance = (across[0] * across[0] + across[1] * across[1] + across[2] * across[2]).squareRoot()
         let x = 2 * Double.pi * frequency * distance / speed

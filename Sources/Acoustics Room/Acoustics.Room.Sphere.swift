@@ -7,28 +7,27 @@ extension Acoustics.Room {
 }
 
 extension Acoustics.Room.Sphere {
-    static let order = 48
+    static var order: Int { 48 }
+    static var around: Int { 96 }
 
-    static func points(_ order: Int, _ body: (_ way: Vector<3, Double>, _ weight: Double) -> Void) {
-        precondition(order >= 2)
-        let around = 2 * order
+    static func points(_ body: (_ way: Vector<3, Double>, _ weight: Double) -> Void) {
         for index in 0..<order {
-            let (height, weight) = legendre(order, at: index)
+            let (height, weight) = legendre(at: index)
             let flat = (1 - height * height).squareRoot()
-            for step in (0..<around) {
+            for step in 0..<around {
                 let turn = 2 * Double.pi * (Double(step) + 0.5) / Double(around)
                 body(Vector(x: flat * Double.math.cos(turn), y: flat * Double.math.sin(turn), z: height), weight / 2 / Double(around))
             }
         }
     }
 
-    static func legendre(_ order: Int, at index: Int) -> (node: Double, weight: Double) {
+    static func legendre(at index: Int) -> (node: Double, weight: Double) {
         var x = Double.math.cos(Double.pi * (Double(index) + 0.75) / (Double(order) + 0.5))
         var slope = 0.0
         for _ in 0..<100 {
             var p0 = 1.0
             var p1 = x
-            for n in (2...order) {
+            for n in 2...order {
                 let p2 = ((2 * Double(n) - 1) * x * p1 - (Double(n) - 1) * p0) / Double(n)
                 p0 = p1
                 p1 = p2

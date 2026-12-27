@@ -1,6 +1,7 @@
 import Acoustics_Room
 import Foundation
 import Fourier
+import Standard_Library_Extensions_Test_Support
 import Testing
 
 enum `Acoustics.Room Tests` {}
@@ -36,9 +37,9 @@ extension `Acoustics.Room Tests` {
         Room(size: Vector(x: 9, y: 7, z: 4), walls: .init(repeating: walls), floor: .init(repeating: floor), ceiling: .init(repeating: ceiling), air: air, noise: noise)
     }
 
-    static func click(_ room: Room, _ source: Room.Source, _ microphones: [Room.Microphone], seed: UInt64 = 5) async -> [[Double]] {
+    static func click(_ room: Room, _ source: Room.Source, _ microphones: [Room.Microphone], seed: UInt64 = 5) async throws -> [[Double]] {
         var generator = Seeded(state: seed)
-        return await room.heard(source.directivity.directions.map { _ in [1.0] }, from: source, by: microphones, every: interval, using: &generator)
+        return try await room.heard(source.directivity.ways.map { _ in [1.0] }, from: source, by: microphones, every: interval, using: &generator)
     }
 
     static func band(_ signal: [Double], around center: Double, width: Double = 1) throws(Fourier.Error) -> [Double] {
@@ -169,10 +170,10 @@ extension `Acoustics.Room Tests`.Reverberation {
     }
 
     @Test(arguments: [0.1, 0.3])
-    func `The mirror images carry the energy the walls and the air leave, and outlast Eyring's rule`(absorption: Double) {
+    func `The mirror images carry the energy the walls and the air leave, and outlast Eyring's rule`(absorption: Double) throws {
         let room = `Acoustics.Room Tests`.box(walls: absorption, floor: absorption, ceiling: absorption)
         let source = Acoustics.Room.Source(at: Point(x: 2.3, y: 3.1, z: 1.2))
-        let arrivals = room.arrivals(from: source, to: .init(at: Point(x: 6.1, y: 4.4, z: 1.7)), within: 0.5)
+        let arrivals = try room.arrivals(from: source, to: .init(at: Point(x: 6.1, y: 4.4, z: 1.7)), within: 0.5)
         let width = 0.05
         var bins = [Double](repeating: 0, count: 10)
         for arrival in arrivals where Int(arrival.delay / width) < bins.count {
@@ -208,7 +209,7 @@ extension `Acoustics.Room Tests`.Reverberation {
         for absorption in [0.04, 0.25] {
             let room = `Acoustics.Room Tests`.box(walls: absorption, floor: absorption, ceiling: absorption)
             var generator = `Acoustics.Room Tests`.Seeded(state: 3)
-            let responses = room.responses(
+            let responses = try room.responses(
                 from: .init(at: Point(x: 2.3, y: 3.1, z: 1.2)),
                 to: [.init(at: Point(x: 6.1, y: 4.4, z: 1.7))],
                 every: `Acoustics.Room Tests`.interval,
@@ -227,12 +228,12 @@ extension `Acoustics.Room Tests`.Reverberation {
 }
 
 extension `Acoustics.Room Tests`.Early {
-    @Test func `Each mirror image arrives late by its distance from the microphone`() {
+    @Test func `Each mirror image arrives late by its distance from the microphone`() throws {
         let room = `Acoustics.Room Tests`.box(walls: 0.1, floor: 0.1, ceiling: 0.1)
         let s = [2.3, 3.1, 1.2]
         let m = [6.1, 4.4, 1.7]
         let size = [9.0, 7, 4]
-        let arrivals = room.arrivals(from: .init(at: Point(x: s[0], y: s[1], z: s[2])), to: .init(at: Point(x: m[0], y: m[1], z: m[2])), within: 0.06)
+        let arrivals = try room.arrivals(from: .init(at: Point(x: s[0], y: s[1], z: s[2])), to: .init(at: Point(x: m[0], y: m[1], z: m[2])), within: 0.06)
         var images: [([Double], Int)] = [(s, 0)]
         for axis in s.indices {
             var low = s
@@ -264,29 +265,30 @@ extension `Acoustics.Room Tests`.Early {
         #expect(arrivals.count == lattice)
     }
 
-    @Test(.timeLimit(.minutes(10))) func `With nothing sent back, the sound arrives once, late by its distance and weaker by it`() async {
+    @Test(.hang) func `With nothing sent back, the sound arrives once, late by its distance and weaker by it`() async throws {
         let room = `Acoustics.Room Tests`.box(walls: 1, floor: 1, ceiling: 1)
         let source = Acoustics.Room.Source(at: Point(x: 2, y: 3, z: 1))
-        let heard = await `Acoustics.Room Tests`.click(room, source, [.init(at: Point(x: 5, y: 3, z: 1))])[0]
+        let heard = try await `Acoustics.Room Tests`.click(room, source, [.init(at: Point(x: 5, y: 3, z: 1))])[0]
         let peak = heard.indices.max { abs(heard[$0]) < abs(heard[$1]) }!
         #expect(abs(Double(peak) - 3 / room.speed * 48_000) <= 1)
         let fading = pow(10, -room.air.attenuation(at: 125) * 3 / 20)
         #expect(abs(heard.reduce(0, +) / (fading / 3) - 1) < 2e-4)
     }
 
-    @Test func `The air takes from each band what ISO 9613-1 says over the path`() {
+    @Test func `The air takes from each band what ISO 9613-1 says over the path`() throws {
         let room = `Acoustics.Room Tests`.box(walls: 1, floor: 1, ceiling: 1)
-        let arrival = room.arrivals(from: .init(at: Point(x: 0.5, y: 3, z: 2)), to: .init(at: Point(x: 8.5, y: 3, z: 2)), within: 0.1).filter { $0.reflections == 0 }
+        let arrival = try room.arrivals(from: .init(at: Point(x: 0.5, y: 3, z: 2)), to: .init(at: Point(x: 8.5, y: 3, z: 2)), within: 0.1).filter { $0.reflections == 0 }
         #expect(arrival.count == 1)
-        for (band, frequency) in Acoustics.Room.Bands.frequencies.enumerated() {
+        for band in Acoustics.Room.Bands.frequencies.indices {
+            let frequency = Acoustics.Room.Bands.frequencies[band]
             #expect(abs(arrival[0].gains.values[band] - pow(10, -room.air.attenuation(at: frequency) * 8 / 20) / 8) < 1e-12)
         }
     }
 
-    @Test(.timeLimit(.minutes(10))) func `A hard floor sends one more arrival, from the source's mirror image under it`() async {
+    @Test(.hang) func `A hard floor sends one more arrival, from the source's mirror image under it`() async throws {
         let room = `Acoustics.Room Tests`.box(walls: 1, floor: 0, ceiling: 1)
         let source = Acoustics.Room.Source(at: Point(x: 2, y: 3, z: 1))
-        let heard = await `Acoustics.Room Tests`.click(room, source, [.init(at: Point(x: 5, y: 3, z: 1.5))])[0]
+        let heard = try await `Acoustics.Room Tests`.click(room, source, [.init(at: Point(x: 5, y: 3, z: 1.5))])[0]
         let direct = (9 + 0.25).squareRoot()
         let mirrored = (9 + 6.25).squareRoot()
         func fading(_ distance: Double) -> Double { pow(10, -room.air.attenuation(at: 125) * distance / 20) / distance }
@@ -297,25 +299,25 @@ extension `Acoustics.Room Tests`.Early {
 }
 
 extension `Acoustics.Room Tests`.Directivity {
-    @Test(.timeLimit(.minutes(10))) func `A microphone hears nothing from the side it is deaf to, and a source sounds by its nearest direction`() async {
+    @Test(.hang) func `A microphone hears nothing from the side it is deaf to, and a source sounds by its nearest direction`() async throws {
         let room = `Acoustics.Room Tests`.box(walls: 1, floor: 1, ceiling: 1)
         let source = Acoustics.Room.Source(at: Point(x: 2, y: 3, z: 1))
         let eight = Acoustics.Room.Microphone(at: Point(x: 5, y: 3, z: 1), facing: Vector(x: 0, y: 1, z: 0), round: Acoustics.Room.Microphone.Pattern.eight)
-        #expect(await `Acoustics.Room Tests`.click(room, source, [eight])[0].allSatisfy { abs($0) < 1e-12 })
+        #expect(try await `Acoustics.Room Tests`.click(room, source, [eight])[0].allSatisfy { abs($0) < 1e-12 })
         let both = Acoustics.Room.Source(at: Point(x: 2, y: 3, z: 1), radiating: .init(toward: [`Acoustics.Room Tests`.up, Vector(x: 0, y: 0, z: -1)]))
         var generator = `Acoustics.Room Tests`.Seeded(state: 1)
-        let above = await room.heard([[1], [0]], from: both, by: [.init(at: Point(x: 2, y: 3, z: 3))], every: `Acoustics.Room Tests`.interval, using: &generator)[0]
-        let below = await room.heard([[0], [1]], from: both, by: [.init(at: Point(x: 2, y: 3, z: 3))], every: `Acoustics.Room Tests`.interval, using: &generator)[0]
+        let above = try await room.heard([[1], [0]], from: both, by: [.init(at: Point(x: 2, y: 3, z: 3))], every: `Acoustics.Room Tests`.interval, using: &generator)[0]
+        let below = try await room.heard([[0], [1]], from: both, by: [.init(at: Point(x: 2, y: 3, z: 3))], every: `Acoustics.Room Tests`.interval, using: &generator)[0]
         #expect(above.contains { abs($0) > 0.1 })
         #expect(below.allSatisfy { abs($0) < 1e-12 })
     }
 
-    @Test func `A direction's gain per band shapes what leaves that way`() {
+    @Test func `A direction's gain per band shapes what leaves that way`() throws {
         let room = `Acoustics.Room Tests`.box(walls: 1, floor: 1, ceiling: 1)
         let shaped = Acoustics.Room.Bands([1, 1.5, 2, 2.5, 3, 3.5, 4])
-        let source = Acoustics.Room.Source(at: Point(x: 2, y: 3, z: 1), radiating: .init(directions: [Vector(x: 1, y: 0, z: 0)], gains: [shaped]))
-        let plain = room.arrivals(from: .init(at: Point(x: 2, y: 3, z: 1)), to: .init(at: Point(x: 5, y: 3, z: 1)), within: 0.1)[0]
-        let directed = room.arrivals(from: source, to: .init(at: Point(x: 5, y: 3, z: 1)), within: 0.1)[0]
+        let source = Acoustics.Room.Source(at: Point(x: 2, y: 3, z: 1), radiating: .init([.init(Vector(x: 1, y: 0, z: 0), gains: shaped)]))
+        let plain = try room.arrivals(from: .init(at: Point(x: 2, y: 3, z: 1)), to: .init(at: Point(x: 5, y: 3, z: 1)), within: 0.1)[0]
+        let directed = try room.arrivals(from: source, to: .init(at: Point(x: 5, y: 3, z: 1)), within: 0.1)[0]
         for band in shaped.values.indices {
             #expect(abs(directed.gains.values[band] - shaped.values[band] * plain.gains.values[band]) < 1e-15)
         }
@@ -330,21 +332,21 @@ extension `Acoustics.Room Tests`.Directivity {
         #expect(abs(kettle.shares[0] - 0.5) < 1e-12)
     }
 
-    @Test(.timeLimit(.minutes(10))) func `The tail carries the source's power over the sphere`() async {
+    @Test(.hang) func `The tail carries the source's power over the sphere`() async throws {
         let room = `Acoustics.Room Tests`.box(walls: 0.15, floor: 0.15, ceiling: 0.15)
         let microphone = Acoustics.Room.Microphone(at: Point(x: 6, y: 4, z: 1.5))
-        func tail(_ source: Acoustics.Room.Source, _ signals: [[Double]]) async -> Double {
+        func tail(_ source: Acoustics.Room.Source, _ signals: [[Double]]) async throws -> Double {
             var total = 0.0
             for seed in [0, 1, 2, 3] {
                 var generator = `Acoustics.Room Tests`.Seeded(state: UInt64(seed))
-                let heard = await room.heard(signals, from: source, by: [microphone], every: `Acoustics.Room Tests`.interval, using: &generator)[0]
+                let heard = try await room.heard(signals, from: source, by: [microphone], every: `Acoustics.Room Tests`.interval, using: &generator)[0]
                 total += heard[Int(0.1 * 48_000)..<Int(0.4 * 48_000)].reduce(0) { $0 + $1 * $1 }
             }
             return total
         }
-        let omni = await tail(.init(at: Point(x: 2, y: 3, z: 1)), [[1]])
-        let half = await tail(.init(at: Point(x: 2, y: 3, z: 1), radiating: .init(toward: [`Acoustics.Room Tests`.up, Vector(x: 0, y: 0, z: -1)])), [[1], [0]])
-        let louder = await tail(.init(at: Point(x: 2, y: 3, z: 1), radiating: .init(directions: [`Acoustics.Room Tests`.up], gains: [.init(repeating: 2)])), [[1]])
+        let omni = try await tail(.init(at: Point(x: 2, y: 3, z: 1)), [[1]])
+        let half = try await tail(.init(at: Point(x: 2, y: 3, z: 1), radiating: .init(toward: [`Acoustics.Room Tests`.up, Vector(x: 0, y: 0, z: -1)])), [[1], [0]])
+        let louder = try await tail(.init(at: Point(x: 2, y: 3, z: 1), radiating: .init([.init(`Acoustics.Room Tests`.up, gains: .init(repeating: 2))])), [[1]])
         #expect(abs(half / omni - 0.5) < 0.08)
         #expect(abs(louder / omni - 4) < 0.6)
     }
@@ -415,16 +417,16 @@ extension `Acoustics.Room Tests`.Microphones {
 }
 
 extension `Acoustics.Room Tests`.Late {
-    @Test(.timeLimit(.minutes(10))) func `The tail starts at the strength the mirror images would have and dies as the room rings`() async {
+    @Test(.hang) func `The tail starts at the strength the mirror images would have and dies as the room rings`() async throws {
         let room = `Acoustics.Room Tests`.box(walls: 0.15, floor: 0.15, ceiling: 0.15)
         let source = Acoustics.Room.Source(at: Point(x: 2, y: 3, z: 1))
-        let heard = await `Acoustics.Room Tests`.click(room, source, [.init(at: Point(x: 6, y: 4, z: 1.5))])[0]
+        let heard = try await `Acoustics.Room Tests`.click(room, source, [.init(at: Point(x: 6, y: 4, z: 1.5))])[0]
         func energy(_ from: Double, _ to: Double) -> Double {
             heard[Int(from * 48_000)..<Int(to * 48_000)].reduce(0) { $0 + $1 * $1 }
         }
         let rate = 4 * Double.pi * room.speed / room.volume
         func expected(_ ring: Double) -> Double { rate * ring / 13.816 * (exp(-13.816 * 0.1 / ring) - exp(-13.816 * 0.2 / ring)) }
-        let rings = room.eyring.values
+        let rings = room.eyring.values.indices.map { room.eyring.values[$0] }
         #expect(energy(0.1, 0.2) > 0.7 * expected(rings.min()!) && energy(0.1, 0.2) < 1.3 * expected(rings.max()!))
     }
 
@@ -447,7 +449,7 @@ extension `Acoustics.Room Tests`.Late {
             var second: [Double] = []
             for seed in [0, 1, 2, 3] {
                 var generator = `Acoustics.Room Tests`.Seeded(state: UInt64(seed))
-                let responses = room.responses(from: .init(at: Point(x: 2, y: 3, z: 1)), to: pair, every: `Acoustics.Room Tests`.interval, using: &generator)
+                let responses = try room.responses(from: .init(at: Point(x: 2, y: 3, z: 1)), to: pair, every: `Acoustics.Room Tests`.interval, using: &generator)
                 for place in responses[0][0].indices[Int(0.1 * 48_000)..<Int(2.5 * 48_000)] {
                     let lift = exp(rise * Double(place) / 48_000)
                     first.append(responses[0][0][place] * lift)
@@ -462,29 +464,29 @@ extension `Acoustics.Room Tests`.Late {
         }
     }
 
-    @Test(.timeLimit(.minutes(10))) func `Two microphones in one place hear the same, and the same draws give the same room`() async {
+    @Test(.hang) func `Two microphones in one place hear the same, and the same draws give the same room`() async throws {
         let room = `Acoustics.Room Tests`.box(walls: 0.15, floor: 0.15, ceiling: 0.15)
         let source = Acoustics.Room.Source(at: Point(x: 2, y: 3, z: 1))
         let one = Acoustics.Room.Microphone(at: Point(x: 6, y: 4, z: 1.5))
-        let same = await `Acoustics.Room Tests`.click(room, source, [one, one])
+        let same = try await `Acoustics.Room Tests`.click(room, source, [one, one])
         #expect(zip(same[0], same[1]).allSatisfy { abs($0 - $1) < 1e-12 })
-        let ninth = await `Acoustics.Room Tests`.click(room, source, [one], seed: 9)
-        let again = await `Acoustics.Room Tests`.click(room, source, [one], seed: 9)
-        let tenth = await `Acoustics.Room Tests`.click(room, source, [one], seed: 10)
+        let ninth = try await `Acoustics.Room Tests`.click(room, source, [one], seed: 9)
+        let again = try await `Acoustics.Room Tests`.click(room, source, [one], seed: 9)
+        let tenth = try await `Acoustics.Room Tests`.click(room, source, [one], seed: 10)
         #expect(ninth == again)
         #expect(ninth != tenth)
     }
 
-    @Test(.timeLimit(.minutes(10))) func `Each source is heard through its own room, with no shared bus`() async {
+    @Test(.hang) func `Each source is heard through its own room, with no shared bus`() async throws {
         let room = `Acoustics.Room Tests`.box(walls: 0.2, floor: 0.2, ceiling: 0.2)
         let microphones = Acoustics.Room.Microphone.pair(at: Point(x: 6, y: 4, z: 1.5), facing: Vector(x: -1, y: 0, z: 0), spacing: 0.3, angle: Double.pi / 2, round: 0.5)
-        let first = Acoustics.Room.Sounding(.init(at: Point(x: 2, y: 3, z: 1)), [[1, 0.5, -0.25]])
-        let second = Acoustics.Room.Sounding(.init(at: Point(x: 3, y: 5, z: 1.2)), [[0, 0, 1]])
+        let first = try Acoustics.Room.Sounding(.init(at: Point(x: 2, y: 3, z: 1)), [[1, 0.5, -0.25]])
+        let second = try Acoustics.Room.Sounding(.init(at: Point(x: 3, y: 5, z: 1.2)), [[0, 0, 1]])
         var together = `Acoustics.Room Tests`.Seeded(state: 4)
-        let both = await room.heard([first, second], by: microphones, every: `Acoustics.Room Tests`.interval, using: &together)
+        let both = try await room.heard([first, second], by: microphones, every: `Acoustics.Room Tests`.interval, using: &together)
         var apart = `Acoustics.Room Tests`.Seeded(state: 4)
-        let one = await room.heard([first], by: microphones, every: `Acoustics.Room Tests`.interval, using: &apart)
-        let other = await room.heard([second], by: microphones, every: `Acoustics.Room Tests`.interval, using: &apart)
+        let one = try await room.heard([first], by: microphones, every: `Acoustics.Room Tests`.interval, using: &apart)
+        let other = try await room.heard([second], by: microphones, every: `Acoustics.Room Tests`.interval, using: &apart)
         for index in both.indices {
             for place in both[index].indices {
                 #expect(abs(both[index][place] - one[index][place] - other[index][place]) < 1e-9)
@@ -494,11 +496,16 @@ extension `Acoustics.Room Tests`.Late {
 }
 
 extension `Acoustics.Room Tests`.Noise {
-    @Test(.timeLimit(.minutes(10))) func `The room's noise has the density its levels give, and is as alike between microphones as a diffuse field`() async throws {
-        let room = `Acoustics.Room Tests`.box(walls: 0.2, floor: 0.2, ceiling: 0.2, noise: .init(Acoustics.Room.Bands.frequencies.map { 20 + 10 * log10($0 / 1_000) }))
+    @Test(.hang) func `The room's noise has the density its levels give, and is as alike between microphones as a diffuse field`() async throws {
+        let room = `Acoustics.Room Tests`.box(walls: 0.2, floor: 0.2, ceiling: 0.2, noise: .init([7 of Double] { 20 + 10 * log10(Acoustics.Room.Bands.frequencies[$0] / 1_000) }))
         let microphones = [Acoustics.Room.Microphone(at: Point(x: 6, y: 4, z: 1.5)), .init(at: Point(x: 6, y: 4.2, z: 1.5))]
         var generator = `Acoustics.Room Tests`.Seeded(state: 2)
-        let heard = await room.heard([.init(.init(at: Point(x: 2, y: 3, z: 1)), [[Double](repeating: 0, count: 200_000)])], by: microphones, every: `Acoustics.Room Tests`.interval, using: &generator)
+        let heard = try await room.heard(
+            [.init(.init(at: Point(x: 2, y: 3, z: 1)), [[Double](repeating: 0, count: 200_000)])],
+            by: microphones,
+            every: `Acoustics.Room Tests`.interval,
+            using: &generator
+        )
         for frequency in [250.0, 707, 1_000, 4_000] {
             let expected = 4e-10 * pow(10, room.noise!.values[3] / 10) / (1_000 / 2.0.squareRoot())
             let measured = try `Acoustics.Room Tests`.power(heard[0], at: frequency)

@@ -31,6 +31,8 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 - `Acoustics.Room.Arrival` (struct)
 - `Acoustics.Room.Bands` (struct)
 - `Acoustics.Room.Directivity` (struct)
+- `Acoustics.Room.Directivity.Way` (struct)
+- `Acoustics.Room.Error` (enum)
 - `Acoustics.Room.Material` (enum)
 - `Acoustics.Room.Material.Concrete` (enum)
 - `Acoustics.Room.Material.Curtains` (enum)

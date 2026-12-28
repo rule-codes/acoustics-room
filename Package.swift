@@ -14,6 +14,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/point", branch: "main"),
         .package(url: "https://github.com/rule-codes/standard-library-extensions", branch: "main"),
         .package(url: "https://github.com/rule-codes/vector", branch: "main"),
+        .package(url: "https://github.com/rule-codes/random", branch: "main"),
     ],
     targets: [
         .target(
@@ -35,6 +36,7 @@ let package = Package(
                 .target(name: "Acoustics Room"),
                 .product(name: "Fourier", package: "fourier"),
                 .product(name: "Standard Library Extensions Test Support", package: "standard-library-extensions"),
+                .product(name: "Random", package: "random"),
             ]
         ),
     ],

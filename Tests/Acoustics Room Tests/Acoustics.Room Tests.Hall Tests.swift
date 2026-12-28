@@ -1,5 +1,6 @@
 import Acoustics_Room
 import Foundation
+import Random
 import Testing
 
 extension `Acoustics.Room Tests` {
@@ -61,7 +62,7 @@ extension `Acoustics.Room Tests`.Reverberation {
         let start = Int(0.1 * Tests.rate)
         var energies = [[Double]](repeating: [], count: frequencies.count)
         for seed in [0, 1, 2, 3] {
-            var generator = Tests.Seeded(state: UInt64(seed))
+            var generator = Random.Splitmix64(seed: UInt64(seed))
             let responses = try room.responses(from: hall.source, to: hall.microphones, every: Tests.interval, using: &generator)
             for each in responses {
                 var summed = [Double](repeating: 0, count: each[0].count)

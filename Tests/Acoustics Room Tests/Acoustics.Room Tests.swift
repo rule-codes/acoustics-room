@@ -1,6 +1,7 @@
 import Acoustics_Room
 import Foundation
 import Fourier
+import Random
 import Standard_Library_Extensions_Test_Support
 import Testing
 
@@ -15,18 +16,6 @@ extension `Acoustics.Room Tests` {
     @Suite struct Late {}
     @Suite struct Noise {}
 
-    struct Seeded: RandomNumberGenerator {
-        var state: UInt64
-
-        mutating func next() -> UInt64 {
-            state &+= 0x9e37_79b9_7f4a_7c15
-            var z = state
-            z = (z ^ (z >> 30)) &* 0xbf58_476d_1ce4_e5b9
-            z = (z ^ (z >> 27)) &* 0x94d0_49bb_1331_11eb
-            return z ^ (z >> 31)
-        }
-    }
-
     typealias Room = Acoustics.Room
     static let rate = 48_000.0
     static let interval = 1 / rate
@@ -38,7 +27,7 @@ extension `Acoustics.Room Tests` {
     }
 
     static func click(_ room: Room, _ source: Room.Source, _ microphones: [Room.Microphone], seed: UInt64 = 5) async throws -> [[Double]] {
-        var generator = Seeded(state: seed)
+        var generator = Random.Splitmix64(seed: seed)
         return try await room.heard(source.directivity.ways.map { _ in [1.0] }, from: source, by: microphones, every: interval, using: &generator)
     }
 
@@ -208,7 +197,7 @@ extension `Acoustics.Room Tests`.Reverberation {
     @Test func `The tail falls as Eyring's rule says, and as Sabine's where the room is live`() throws {
         for absorption in [0.04, 0.25] {
             let room = `Acoustics.Room Tests`.box(walls: absorption, floor: absorption, ceiling: absorption)
-            var generator = `Acoustics.Room Tests`.Seeded(state: 3)
+            var generator = Random.Splitmix64(seed: 3)
             let responses = try room.responses(
                 from: .init(at: Point(x: 2.3, y: 3.1, z: 1.2)),
                 to: [.init(at: Point(x: 6.1, y: 4.4, z: 1.7))],
@@ -305,7 +294,7 @@ extension `Acoustics.Room Tests`.Directivity {
         let eight = Acoustics.Room.Microphone(at: Point(x: 5, y: 3, z: 1), facing: Vector(x: 0, y: 1, z: 0), round: Acoustics.Room.Microphone.Pattern.eight)
         #expect(try await `Acoustics.Room Tests`.click(room, source, [eight])[0].allSatisfy { abs($0) < 1e-12 })
         let both = Acoustics.Room.Source(at: Point(x: 2, y: 3, z: 1), radiating: .init(toward: [`Acoustics.Room Tests`.up, Vector(x: 0, y: 0, z: -1)]))
-        var generator = `Acoustics.Room Tests`.Seeded(state: 1)
+        var generator = Random.Splitmix64(seed: 1)
         let above = try await room.heard([[1], [0]], from: both, by: [.init(at: Point(x: 2, y: 3, z: 3))], every: `Acoustics.Room Tests`.interval, using: &generator)[0]
         let below = try await room.heard([[0], [1]], from: both, by: [.init(at: Point(x: 2, y: 3, z: 3))], every: `Acoustics.Room Tests`.interval, using: &generator)[0]
         #expect(above.contains { abs($0) > 0.1 })
@@ -338,7 +327,7 @@ extension `Acoustics.Room Tests`.Directivity {
         func tail(_ source: Acoustics.Room.Source, _ signals: [[Double]]) async throws -> Double {
             var total = 0.0
             for seed in [0, 1, 2, 3] {
-                var generator = `Acoustics.Room Tests`.Seeded(state: UInt64(seed))
+                var generator = Random.Splitmix64(seed: UInt64(seed))
                 let heard = try await room.heard(signals, from: source, by: [microphone], every: `Acoustics.Room Tests`.interval, using: &generator)[0]
                 total += heard[Int(0.1 * 48_000)..<Int(0.4 * 48_000)].reduce(0) { $0 + $1 * $1 }
             }
@@ -448,7 +437,7 @@ extension `Acoustics.Room Tests`.Late {
             var first: [Double] = []
             var second: [Double] = []
             for seed in [0, 1, 2, 3] {
-                var generator = `Acoustics.Room Tests`.Seeded(state: UInt64(seed))
+                var generator = Random.Splitmix64(seed: UInt64(seed))
                 let responses = try room.responses(from: .init(at: Point(x: 2, y: 3, z: 1)), to: pair, every: `Acoustics.Room Tests`.interval, using: &generator)
                 for place in responses[0][0].indices[Int(0.1 * 48_000)..<Int(2.5 * 48_000)] {
                     let lift = exp(rise * Double(place) / 48_000)
@@ -482,9 +471,9 @@ extension `Acoustics.Room Tests`.Late {
         let microphones = Acoustics.Room.Microphone.pair(at: Point(x: 6, y: 4, z: 1.5), facing: Vector(x: -1, y: 0, z: 0), spacing: 0.3, angle: Double.pi / 2, round: 0.5)
         let first = try Acoustics.Room.Sounding(.init(at: Point(x: 2, y: 3, z: 1)), [[1, 0.5, -0.25]])
         let second = try Acoustics.Room.Sounding(.init(at: Point(x: 3, y: 5, z: 1.2)), [[0, 0, 1]])
-        var together = `Acoustics.Room Tests`.Seeded(state: 4)
+        var together = Random.Splitmix64(seed: 4)
         let both = try await room.heard([first, second], by: microphones, every: `Acoustics.Room Tests`.interval, using: &together)
-        var apart = `Acoustics.Room Tests`.Seeded(state: 4)
+        var apart = Random.Splitmix64(seed: 4)
         let one = try await room.heard([first], by: microphones, every: `Acoustics.Room Tests`.interval, using: &apart)
         let other = try await room.heard([second], by: microphones, every: `Acoustics.Room Tests`.interval, using: &apart)
         for index in both.indices {
@@ -499,7 +488,7 @@ extension `Acoustics.Room Tests`.Noise {
     @Test(.hang) func `The room's noise has the density its levels give, and is as alike between microphones as a diffuse field`() async throws {
         let room = `Acoustics.Room Tests`.box(walls: 0.2, floor: 0.2, ceiling: 0.2, noise: .init([7 of Double] { 20 + 10 * log10(Acoustics.Room.Bands.frequencies[$0] / 1_000) }))
         let microphones = [Acoustics.Room.Microphone(at: Point(x: 6, y: 4, z: 1.5)), .init(at: Point(x: 6, y: 4.2, z: 1.5))]
-        var generator = `Acoustics.Room Tests`.Seeded(state: 2)
+        var generator = Random.Splitmix64(seed: 2)
         let heard = try await room.heard(
             [.init(.init(at: Point(x: 2, y: 3, z: 1)), [[Double](repeating: 0, count: 200_000)])],
             by: microphones,

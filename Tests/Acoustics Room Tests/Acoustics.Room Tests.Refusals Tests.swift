@@ -1,5 +1,6 @@
 import Acoustics_Room
 import Foundation
+import Random
 import Standard_Library_Extensions_Test_Support
 import Testing
 
@@ -34,7 +35,7 @@ extension `Acoustics.Room Tests`.Refusals {
     @Test(.hang, arguments: [0, Double.nan, -1.0 / 48_000, 1e-300])
     func `An interval that gives no number of samples is refused`(interval: Double) async {
         let room = `Acoustics.Room Tests`.box(walls: 0.5, floor: 0.5, ceiling: 0.5)
-        var generator = `Acoustics.Room Tests`.Seeded(state: 1)
+        var generator = Random.Splitmix64(seed: 1)
         #expect(throws: Acoustics.Room.Error.length) { try room.responses(from: Self.source, to: [Self.microphone], every: interval, using: &generator) }
         await #expect(throws: Acoustics.Room.Error.length) { try await room.heard([[1]], from: Self.source, by: [Self.microphone], every: interval, using: &generator) }
     }
@@ -44,7 +45,7 @@ extension `Acoustics.Room Tests`.Refusals {
         #expect(throws: Acoustics.Room.Error.signals) { try Acoustics.Room.Sounding(two, []) }
         #expect(throws: Acoustics.Room.Error.signals) { try Acoustics.Room.Sounding(two, [[1], [1], [1]]) }
         let room = `Acoustics.Room Tests`.box(walls: 0.5, floor: 0.5, ceiling: 0.5)
-        var generator = `Acoustics.Room Tests`.Seeded(state: 1)
+        var generator = Random.Splitmix64(seed: 1)
         await #expect(throws: Acoustics.Room.Error.signals) {
             try await room.heard([[1], [1]], from: Self.source, by: [Self.microphone], every: `Acoustics.Room Tests`.interval, using: &generator)
         }
@@ -57,14 +58,14 @@ extension `Acoustics.Room Tests`.Silence {
     static let interval = `Acoustics.Room Tests`.interval
 
     static func heard(_ sounds: [Acoustics.Room.Sounding], noise: Acoustics.Room.Bands? = nil) async throws -> [[Double]] {
-        var generator = `Acoustics.Room Tests`.Seeded(state: 6)
+        var generator = Random.Splitmix64(seed: 6)
         return try await `Acoustics.Room Tests`.box(walls: 0.5, floor: 0.5, ceiling: 0.5, noise: noise)
             .heard(sounds, by: [Refusals.microphone, Refusals.microphone], every: interval, using: &generator)
     }
 
     @Test func `A source that radiates in no direction is not heard`() throws {
         let room = `Acoustics.Room Tests`.box(walls: 0.5, floor: 0.5, ceiling: 0.5)
-        var generator = `Acoustics.Room Tests`.Seeded(state: 6)
+        var generator = Random.Splitmix64(seed: 6)
         #expect(Self.dumb.nearest(to: `Acoustics.Room Tests`.up) == nil)
         #expect(Self.dumb.shares.isEmpty)
         #expect(try room.arrivals(from: Self.dumb, to: Refusals.microphone, within: 0.05).isEmpty)
@@ -90,15 +91,15 @@ extension `Acoustics.Room Tests`.Silence {
 
     @Test(.hang) func `Without microphones there is nothing to answer`() async throws {
         let room = `Acoustics.Room Tests`.box(walls: 0.5, floor: 0.5, ceiling: 0.5)
-        var generator = `Acoustics.Room Tests`.Seeded(state: 6)
+        var generator = Random.Splitmix64(seed: 6)
         #expect(try room.responses(from: Refusals.source, to: [], every: Self.interval, using: &generator).isEmpty)
         #expect(try await room.heard([[1]], from: Refusals.source, by: [], every: Self.interval, using: &generator).isEmpty)
-        #expect(generator.state == 6)
+        #expect(generator == Random.Splitmix64(seed: 6))
     }
 
     @Test func `A way whose gains are nought sends nothing, early or late`() throws {
         let room = `Acoustics.Room Tests`.box(walls: 0.5, floor: 0.5, ceiling: 0.5)
-        var generator = `Acoustics.Room Tests`.Seeded(state: 6)
+        var generator = Random.Splitmix64(seed: 6)
         let source = Acoustics.Room.Source(at: Point(x: 2, y: 3, z: 1), radiating: .init([.init(`Acoustics.Room Tests`.up, gains: .init(repeating: 0))]))
         let responses = try room.responses(from: source, to: [Refusals.microphone], every: Self.interval, using: &generator)
         #expect(responses[0][0].allSatisfy { $0 == 0 })
@@ -143,7 +144,7 @@ extension `Acoustics.Room Tests`.Directivity {
         let room = `Acoustics.Room Tests`.box(walls: 0.8, floor: 0.8, ceiling: 0.8)
         let source = Acoustics.Room.Source(at: Point(x: 2, y: 3, z: 1), radiating: .init(toward: [`Acoustics.Room Tests`.up, Vector(x: 0, y: 0, z: -1)]))
         let microphones = [Acoustics.Room.Microphone(at: Point(x: 5, y: 3, z: 2))]
-        var one = `Acoustics.Room Tests`.Seeded(state: 1)
+        var one = Random.Splitmix64(seed: 1)
         var each = one
         let all = try await room.heard([[1, 0.5]], from: source, by: microphones, every: `Acoustics.Room Tests`.interval, using: &one)[0]
         let split = try await room.heard([[1, 0.5], [1, 0.5]], from: source, by: microphones, every: `Acoustics.Room Tests`.interval, using: &each)[0]
@@ -224,7 +225,7 @@ extension `Acoustics.Room Tests`.Late {
 
     @Test func `The tail is loudest where it starts`() throws {
         let room = `Acoustics.Room Tests`.box(walls: 0.8, floor: 0.8, ceiling: 0.8)
-        var generator = `Acoustics.Room Tests`.Seeded(state: 3)
+        var generator = Random.Splitmix64(seed: 3)
         let tail = try room.responses(
             from: .init(at: Point(x: 2, y: 3, z: 1)),
             to: [.init(at: Point(x: 5, y: 3, z: 1))],
@@ -245,7 +246,7 @@ extension `Acoustics.Room Tests`.Late {
         var second: [Double] = []
         var third: [Double] = []
         for seed in [0, 1, 2] {
-            var generator = `Acoustics.Room Tests`.Seeded(state: UInt64(seed))
+            var generator = Random.Splitmix64(seed: UInt64(seed))
             let responses = try room.responses(from: .init(at: Point(x: 2, y: 3, z: 1)), to: row, every: `Acoustics.Room Tests`.interval, using: &generator)
             for place in Int(0.1 * 48_000)..<Int(2.5 * 48_000) {
                 let lift = exp(rise * Double(place) / 48_000)
@@ -264,18 +265,18 @@ extension `Acoustics.Room Tests`.Noise {
     @Test(.hang) func `With nothing to hear, no noise is drawn`() async throws {
         let noisy = `Acoustics.Room Tests`.box(walls: 0.5, floor: 0.5, ceiling: 0.5, noise: .init(repeating: 40))
         let still = `Acoustics.Room Tests`.box(walls: 0.5, floor: 0.5, ceiling: 0.5)
-        var one = `Acoustics.Room Tests`.Seeded(state: 1)
+        var one = Random.Splitmix64(seed: 1)
         var other = one
         let source = `Acoustics.Room Tests`.Refusals.source
         let microphones = [`Acoustics.Room Tests`.Refusals.microphone]
         _ = try await noisy.heard([[]], from: source, by: microphones, every: `Acoustics.Room Tests`.interval, using: &one)
         _ = try await still.heard([[]], from: source, by: microphones, every: `Acoustics.Room Tests`.interval, using: &other)
-        #expect(one.state == other.state)
+        #expect(one == other)
     }
 
     @Test(.hang) func `The room's noise has less at nought hertz than just above it`() async throws {
         let room = `Acoustics.Room Tests`.box(walls: 0.8, floor: 0.8, ceiling: 0.8, noise: .init(repeating: 40))
-        var generator = `Acoustics.Room Tests`.Seeded(state: 2)
+        var generator = Random.Splitmix64(seed: 2)
         let heard = try await room.heard(
             [[Double](repeating: 0, count: 480_000)],
             from: `Acoustics.Room Tests`.Refusals.source,

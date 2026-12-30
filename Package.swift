@@ -12,6 +12,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/iso-9613-1", branch: "main"),
         .package(url: "https://github.com/rule-codes/numeric", branch: "main"),
         .package(url: "https://github.com/rule-codes/point", branch: "main"),
+        .package(url: "https://github.com/rule-codes/product", branch: "main", traits: ["Macro"]),
         .package(url: "https://github.com/rule-codes/standard-library-extensions", branch: "main"),
         .package(url: "https://github.com/rule-codes/vector", branch: "main"),
         .package(url: "https://github.com/rule-codes/random", branch: "main"),
@@ -26,6 +27,7 @@ let package = Package(
                 .product(name: "ISO 9613-1", package: "iso-9613-1"),
                 .product(name: "Numeric", package: "numeric"),
                 .product(name: "Point", package: "point"),
+                .product(name: "Product Macro", package: "product"),
                 .product(name: "Standard Library Extensions", package: "standard-library-extensions"),
                 .product(name: "Vector", package: "vector"),
             ]

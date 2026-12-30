@@ -4,25 +4,19 @@ internal import Fourier
 public import ISO_9613_1
 internal import Numeric
 internal import Point
+import Product_Macro
 internal import Standard_Library_Extensions
 public import Vector
 internal import _Concurrency
 
 extension Acoustics {
+    @Memberwise
     @frozen public struct Room: Hashable, Sendable {
         public var size: Vector<3, Double>
         public var near: Vector<3, Bands>
         public var far: Vector<3, Bands>
         public var air: ISO.`9613`.`1`.Atmosphere
         public var noise: Bands?
-
-        public init(size: Vector<3, Double>, near: Vector<3, Bands>, far: Vector<3, Bands>, air: ISO.`9613`.`1`.Atmosphere, noise: Bands? = nil) {
-            self.size = size
-            self.near = near
-            self.far = far
-            self.air = air
-            self.noise = noise
-        }
     }
 }
 
